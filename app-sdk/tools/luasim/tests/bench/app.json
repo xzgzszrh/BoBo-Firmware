@@ -1,0 +1,1 @@
+{"id": "lua-bench", "name": "运行速度", "name_en": "Lua bench", "version": "0.1.0", "api": 7, "runtime": "lua", "entry": "main.lua", "type": "light"}

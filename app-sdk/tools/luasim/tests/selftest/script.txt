@@ -1,0 +1,15 @@
+# Self-test: start, chunked timers, regions, dialog, key binding, redraw, restart.
+wait 10
+text 你好 BoBo
+shot 01-start
+# the 对话框 button, then the dialog's 好 button (host hit-testing)
+tap_id dialog
+shot 02-dialog
+tap_id yes
+key down long
+cover
+uncover
+shot 03-after-input
+restart
+wait 10
+shot 04-restarted

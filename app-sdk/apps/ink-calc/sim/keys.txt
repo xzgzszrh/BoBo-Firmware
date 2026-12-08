@@ -1,0 +1,36 @@
+# ink-calc (计算器) with the side keys only: up = 上一页, down = 下一页, long down = 确定, long up = back.
+# The host keeps the 确定 key for itself with API 7 apps (luasim logs "key not lent"); kit.lua maps long down
+# to it. After a page change by key the first item that does something has the focus.
+key down
+shot k01-focus
+key down
+key down
+key down
+key down
+key down
+key down long
+key down
+key down
+key down
+key down long
+key down
+key down
+key down
+key down
+key down long
+shot k02-typed
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down long
+shot k03-result
+restart
+shot k04-resumed

@@ -1,0 +1,15 @@
+{
+  "id": "ink-calc",
+  "name": "计算器",
+  "name_zh_hant": "計算機",
+  "name_en": "Calculator",
+  "version": "2.0.1",
+  "api": 7,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "tools",
+  "developer": "BoBoOS",
+  "description": "带括号、百分号、乘方和开方的算式计算器，边输边出结果，保留最近 30 条历史，点历史可取回结果。",
+  "permissions": []
+}

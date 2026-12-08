@@ -1,0 +1,15 @@
+{
+  "id": "ink-24",
+  "name": "二十四点",
+  "name_zh_hant": "二十四點",
+  "name_en": "Make 24",
+  "version": "2.0.1",
+  "api": 7,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "fun",
+  "developer": "BoBoOS",
+  "description": "四张牌加减乘除凑 24：点数字、点运算、再点数字。题目保证有解，可撤销、看答案，记录连胜和用时。",
+  "permissions": []
+}

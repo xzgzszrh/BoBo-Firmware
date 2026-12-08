@@ -1,0 +1,24 @@
+# lua-2048 in the simulator: python app-sdk/tools/luasim/luasim.py app-sdk/apps/lua-2048 app-sdk/apps/lua-2048/sim/play.txt OUT
+shot 01-start
+swipe left
+swipe up
+key down
+key up long
+key down long
+swipe right
+swipe down
+swipe left
+shot 02-after-moves
+tap_id undo
+shot 03-undo
+tap_id new
+shot 04-new-dialog
+tap_id again
+shot 05-new-game
+swipe up
+swipe left
+cover
+uncover
+shot 06-redraw
+restart
+shot 07-restored

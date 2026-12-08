@@ -1,0 +1,2081 @@
+{
+ "schema": 1,
+ "generated_by": "app-sdk/tools/gen_lua_api.py",
+ "sources": [
+  "lib/BoboLua/src/LuaApi.cpp",
+  "lib/BoboLua/src/LuaStore.cpp",
+  "lib/BoboLua/src/LuaVm.cpp",
+  "lib/BoboLua/include/BoboLua.h",
+  "lib/BoboLua/src/LuaInternal.h"
+ ],
+ "source_sha256": "e92eaf2e456ed303",
+ "api_level": 7,
+ "lua": "Lua 5.5.1",
+ "limits": {
+  "source_bytes": 65536,
+  "value_bytes": 2048,
+  "keys": 128,
+  "store_bytes": 65536,
+  "timers": 8,
+  "regions": 64,
+  "text_bytes": 4096,
+  "id_bytes": 32,
+  "bindings": 8,
+  "heap_bytes": 1048576,
+  "instructions_per_callback": 5000000,
+  "instructions_start": 20000000,
+  "wall_ms_per_callback": 4000
+ },
+ "sandbox": {
+  "libs": [
+   "base",
+   "string",
+   "table",
+   "math",
+   "utf8"
+  ],
+  "removed": [
+   "dofile",
+   "loadfile",
+   "load",
+   "require",
+   "warn",
+   "string.dump"
+  ],
+  "replaced": [
+   "print",
+   "collectgarbage"
+  ],
+  "collectgarbage": [
+   "count",
+   "collect",
+   "step"
+  ],
+  "absent": [
+   "io",
+   "os",
+   "debug",
+   "package",
+   "coroutine",
+   "loadstring"
+  ]
+ },
+ "callbacks": {
+  "start": "必须。main.lua 返回的表里的 start()：画首屏并 commit。加载 + start 共 2000 万条指令。",
+  "event": "event(e)：输入、计时器、重绘、文字输入结果等，e.type 见事件表。一次只运行一个回调，不重入。",
+  "stop": "stop()：离开、休眠、bobo.exit() 时尽力保存（125 万条指令，宿主退出请求不打断它）。",
+  "suspend": "可选：被控制中心等盖住。",
+  "resume": "可选：回到前台；之后还会收到 redraw 事件。"
+ },
+ "events": {
+  "key": {
+   "key": "string",
+   "long": "boolean",
+   "source": "string"
+  },
+  "action": {
+   "id": "string",
+   "index": "integer",
+   "long": "boolean",
+   "x": "integer",
+   "y": "integer"
+  },
+  "long_tap": {
+   "x": "integer",
+   "y": "integer"
+  },
+  "tap": {
+   "x": "integer",
+   "y": "integer"
+  },
+  "swipe": {
+   "dir": "string",
+   "x": "integer",
+   "y": "integer"
+  },
+  "redraw": {},
+  "resume": {},
+  "suspend": {},
+  "alarm": {
+   "id": "integer"
+  },
+  "reader": {
+   "handle": "integer",
+   "outcome": "string",
+   "percent": "integer"
+  },
+  "playback": {
+   "handle": "integer",
+   "state": "integer"
+  },
+  "text": {
+   "ok": "boolean",
+   "value": "string"
+  },
+  "timer": {
+   "id": "integer"
+  }
+ },
+ "capabilities": [
+  "canvas",
+  "ui",
+  "state",
+  "timer",
+  "time",
+  "random",
+  "locale",
+  "budget",
+  "input.key",
+  "input.key.long",
+  "ui.regions",
+  "input.touch",
+  "font.cjk",
+  "font.system",
+  "buttons.bind",
+  "reader.open",
+  "playback",
+  "alarm",
+  "haptic",
+  "input.text",
+  "key.up",
+  "key.down",
+  "key.left",
+  "key.right",
+  "key.confirm",
+  "key.back"
+ ],
+ "permissions": {
+  "reader.open": {
+   "bit": 0,
+   "aliases": [
+    "reader"
+   ]
+  },
+  "playback": {
+   "bit": 1,
+   "aliases": []
+  },
+  "buttons": {
+   "bit": 2,
+   "aliases": []
+  },
+  "alarm": {
+   "bit": 3,
+   "aliases": []
+  },
+  "haptic": {
+   "bit": 4,
+   "aliases": []
+  }
+ },
+ "status_codes": [
+  "unavailable",
+  "denied",
+  "invalid",
+  "busy",
+  "io",
+  "limit",
+  "stale"
+ ],
+ "enums": {
+  "ink": [
+   "black",
+   "white",
+   "light",
+   "dark",
+   "gray1",
+   "gray2"
+  ],
+  "font": [
+   "small",
+   "body",
+   "title",
+   "digits",
+   "digits_large"
+  ]
+ },
+ "aliases": {
+  "bobo.clock": "bobo.time"
+ },
+ "modules": {
+  "bobo": {
+   "doc": "全局表 bobo。每次用前 bobo.has(cap) 查能力；失败的调用返回 nil, reason。"
+  },
+  "bobo.canvas": {
+   "doc": "自绘。坐标是竖屏逻辑像素，只有 commit 才上屏。ink：\"black\"（默认）/\"white\"/\"light\"/\"dark\"（后两者为有序抖动灰），也可传布尔。font：\"small\"/\"body\"（默认）/\"title\" 为系统三档字号，\"digits\"/\"digits_large\" 为大号数字（只有空格、0–9、: . % / - + 与 ·）。"
+  },
+  "bobo.ui": {
+   "doc": "语义组件与命中区域。命中区域每屏最多 64 个，canvas.clear() 清空；点在区域里时应用收到 {type=\"action\", id=, index=}。推荐用 SDK 的 kit.lua 组件库（统一视觉、焦点、刷新），它建立在这些函数之上。"
+  },
+  "bobo.state": {
+   "doc": "本机键值存档：键 [a-z0-9][a-z0-9._-]{0,95}，值 ≤ 2048 字节，≤ 128 个键，合计 ≤ 64 KiB。写入落盘后才返回 true。"
+  },
+  "bobo.time": {
+   "doc": "时钟。bobo.clock 是旧名（API 7 M1 草案），新代码用 bobo.time。"
+  },
+  "bobo.timer": {
+   "doc": "单次计时器，同时最多 8 个；到点以 {type=\"timer\", id=} 事件送达。"
+  },
+  "bobo.random": {
+   "doc": "离线随机种子（math.random 已用它播种）。"
+  },
+  "bobo.alarm": {
+   "doc": "定时提醒（当前固件为桩：返回 unavailable）。"
+  },
+  "bobo.haptic": {
+   "doc": "振动。"
+  },
+  "bobo.buttons": {
+   "doc": "前台按键。API 7 的 bind 是改写上 / 下键，并不提供物理确认键。API 8 另可按实际能力借键；触屏操作不可依赖借键成功。"
+  },
+  "bobo.reader": {
+   "doc": "用系统阅读器打开应用自带的内容（当前固件为桩）。"
+  },
+  "bobo.input": {
+   "doc": "系统输入法。"
+  },
+  "bobo.playback": {
+   "doc": "系统播放服务（当前固件为桩）。"
+  }
+ },
+ "constants": [
+  {
+   "name": "bobo.api",
+   "value": 7,
+   "doc": "宿主运行时的 API 级别；不是应用声明的最低 api。"
+  },
+  {
+   "name": "bobo.lua",
+   "value": "Lua 5.5.1",
+   "doc": "Lua 版本串。"
+  }
+ ],
+ "functions": [
+  {
+   "name": "bobo.has",
+   "module": "bobo",
+   "c": "l_has",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 251,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "cap",
+     "type": "string",
+     "required": true,
+     "doc": "能力名，见 capabilities"
+    }
+   ],
+   "vararg": false,
+   "returns": "boolean",
+   "fails": [],
+   "errors": [],
+   "doc": "能力是否可用（每次用前查，不要缓存）。未知能力为 false；没有 network。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.screen",
+   "module": "bobo",
+   "c": "l_screen",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 276,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [],
+   "vararg": false,
+   "returns": "{w, h, scale, status_h, touch, safe={x,y,w,h}, keys={...}, line_h={small, body, title, digits, digits_large}}",
+   "fails": [],
+   "errors": [],
+   "doc": "屏幕信息。scale：3.97 寸 1.0、4.7 寸 1.25；safe 去掉了 4.7 寸玻璃遮挡；顶部 status_h 留给系统状态栏；keys 是该宿主报告的键，不等于已出借；生成的应用只使用 up/down/confirm。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.locale",
+   "module": "bobo",
+   "c": "l_locale",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 323,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [],
+   "vararg": false,
+   "returns": "\"zh_CN\" | \"zh_TW\" | \"en\"",
+   "fails": [],
+   "errors": [],
+   "doc": "系统语言。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.budget",
+   "module": "bobo",
+   "c": "l_budget",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 328,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [],
+   "vararg": false,
+   "returns": "{instructions, ms, used, elapsed_ms, heap, heap_used, heap_peak}",
+   "fails": [],
+   "errors": [],
+   "doc": "本次回调的预算与内存。长计算用 bobo.timer.after(0) 分片。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.log",
+   "module": "bobo",
+   "c": "l_log",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 348,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [],
+   "vararg": true,
+   "returns": "nothing",
+   "fails": [],
+   "errors": [],
+   "doc": "写日志（同 print，单条 ≤ 200 字节）。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.exit",
+   "module": "bobo",
+   "c": "l_exit",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 350,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [],
+   "vararg": false,
+   "returns": "nothing",
+   "fails": [],
+   "errors": [],
+   "doc": "结束应用（会调用 stop()）。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.canvas.clear",
+   "module": "bobo.canvas",
+   "c": "c_clear",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 361,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [],
+   "vararg": false,
+   "returns": "nothing",
+   "fails": [],
+   "errors": [],
+   "doc": "整屏白，并清空命中区域。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.canvas.fill",
+   "module": "bobo.canvas",
+   "c": "c_fill",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 370,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "x",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 2,
+     "name": "y",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 3,
+     "name": "w",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 4,
+     "name": "h",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 5,
+     "name": "ink",
+     "type": "ink",
+     "required": false,
+     "default": "Ink::Black"
+    },
+    {
+     "index": 6,
+     "name": "radius",
+     "type": "integer",
+     "required": false,
+     "default": "0"
+    }
+   ],
+   "vararg": false,
+   "returns": "nothing",
+   "fails": [],
+   "errors": [],
+   "doc": "实心或抖动灰填充，可圆角。",
+   "example": "bobo.canvas.fill(20, 100, 200, 60, \"black\", 12)",
+   "deprecated": null
+  },
+  {
+   "name": "bobo.canvas.rect",
+   "module": "bobo.canvas",
+   "c": "c_rect",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 380,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "x",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 2,
+     "name": "y",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 3,
+     "name": "w",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 4,
+     "name": "h",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 5,
+     "name": "opts",
+     "type": "table",
+     "required": false,
+     "fields": {
+      "radius": {
+       "type": "integer",
+       "default": "0"
+      },
+      "width": {
+       "type": "integer",
+       "default": "1"
+      },
+      "fill": {
+       "type": "boolean",
+       "default": "false"
+      },
+      "ink": {
+       "type": "ink"
+      }
+     }
+    }
+   ],
+   "vararg": false,
+   "returns": "nothing",
+   "fails": [],
+   "errors": [],
+   "doc": "描边（width 1–16 px）或填充（fill=true）。",
+   "example": "bobo.canvas.rect(20, 100, 200, 60, {width = 2, radius = 12})",
+   "deprecated": null
+  },
+  {
+   "name": "bobo.canvas.line",
+   "module": "bobo.canvas",
+   "c": "c_line",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 395,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "x1",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 2,
+     "name": "y1",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 3,
+     "name": "x2",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 4,
+     "name": "y2",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 5,
+     "name": "opts",
+     "type": "table",
+     "required": false,
+     "fields": {
+      "width": {
+       "type": "integer",
+       "default": "1"
+      },
+      "ink": {
+       "type": "ink"
+      }
+     }
+    }
+   ],
+   "vararg": false,
+   "returns": "nothing",
+   "fails": [],
+   "errors": [],
+   "doc": "直线。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.canvas.text",
+   "module": "bobo.canvas",
+   "c": "c_text",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 408,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "x",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 2,
+     "name": "y",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 3,
+     "name": "text",
+     "type": "string",
+     "required": true
+    },
+    {
+     "index": 4,
+     "name": "opts",
+     "type": "table",
+     "required": false,
+     "fields": {
+      "w": {
+       "type": "integer",
+       "default": "0"
+      },
+      "bold": {
+       "type": "boolean",
+       "default": "false"
+      },
+      "align": {
+       "type": "string",
+       "values": [
+        "left",
+        "center",
+        "right"
+       ]
+      },
+      "ink": {
+       "type": "ink"
+      },
+      "font": {
+       "type": "font"
+      }
+     }
+    }
+   ],
+   "vararg": false,
+   "returns": "integer（前进宽度）",
+   "fails": [],
+   "errors": [],
+   "doc": "画一行文字，y 是行顶；有 w 时按 align 放在 [x, x+w) 里。不折行（折行用 ui.text 或 ui.wrap）。",
+   "example": "bobo.canvas.text(0, 120, \"25:00\", {font = \"digits_large\", w = scr.w, align = \"center\"})",
+   "deprecated": null
+  },
+  {
+   "name": "bobo.canvas.measure",
+   "module": "bobo.canvas",
+   "c": "c_measure",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 429,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "text",
+     "type": "string",
+     "required": true
+    },
+    {
+     "index": 2,
+     "name": "font",
+     "type": "font",
+     "required": false,
+     "default": "Font::Body"
+    },
+    {
+     "index": 3,
+     "name": "bold",
+     "type": "boolean",
+     "required": false
+    }
+   ],
+   "vararg": false,
+   "returns": "w, h",
+   "fails": [],
+   "errors": [],
+   "doc": "文字的前进宽度与行高。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.canvas.line_height",
+   "module": "bobo.canvas",
+   "c": "c_lineHeight",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 439,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "font",
+     "type": "font",
+     "required": false,
+     "default": "Font::Body"
+    }
+   ],
+   "vararg": false,
+   "returns": "integer",
+   "fails": [],
+   "errors": [],
+   "doc": "某档字体的行高。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.canvas.missing",
+   "module": "bobo.canvas",
+   "c": "c_missing",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 444,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "text",
+     "type": "string",
+     "required": true
+    },
+    {
+     "index": 2,
+     "name": "font",
+     "type": "font",
+     "required": false,
+     "default": "Font::Body"
+    }
+   ],
+   "vararg": false,
+   "returns": "nil | integer",
+   "fails": [],
+   "errors": [],
+   "doc": "第一个画不出来的字的码位（基础字形与系统字库都没有）；全部能画时返回 nil。出厂设备都装有系统字库，汉字都能显示；emoji 等少见符号可以先查。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.canvas.bitmap",
+   "module": "bobo.canvas",
+   "c": "c_bitmap",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 452,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "bits",
+     "type": "string",
+     "required": true,
+     "doc": "字节串"
+    },
+    {
+     "index": 2,
+     "name": "w",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 3,
+     "name": "h",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 4,
+     "name": "x",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 5,
+     "name": "y",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 6,
+     "name": "opts",
+     "type": "table",
+     "required": false,
+     "fields": {
+      "scale": {
+       "type": "integer",
+       "default": "1"
+      },
+      "ink": {
+       "type": "ink"
+      }
+     }
+    }
+   ],
+   "vararg": false,
+   "returns": "nothing",
+   "fails": [],
+   "errors": [
+    "bitmap: data too short",
+    "bitmap: size 1..2048"
+   ],
+   "doc": "1 位图：每行 (w+7)//8 字节、高位在前、1 = 墨；scale 1–16。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.canvas.icon",
+   "module": "bobo.canvas",
+   "c": "c_icon",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 467,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "name",
+     "type": "string",
+     "required": true
+    },
+    {
+     "index": 2,
+     "name": "x",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 3,
+     "name": "y",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 4,
+     "name": "opts",
+     "type": "table",
+     "required": false,
+     "fields": {
+      "ink": {
+       "type": "ink"
+      }
+     }
+    }
+   ],
+   "vararg": false,
+   "returns": "boolean",
+   "fails": [],
+   "errors": [],
+   "doc": "系统图标（3.97 寸 32 px、4.7 寸 45 px，用 icon_size 取实际边长）：folder file file-text image book library blocks sun moon upload download bookmark refresh square home settings wifi more menu trash back notes。未知名字返回 false。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.canvas.icon_size",
+   "module": "bobo.canvas",
+   "c": "c_iconSize",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 479,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "name",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "vararg": false,
+   "returns": "nil | integer",
+   "fails": [],
+   "errors": [],
+   "doc": "图标边长；未知图标返回 nil。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.canvas.commit",
+   "module": "bobo.canvas",
+   "c": "c_commit",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 488,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "opts",
+     "type": "table",
+     "required": false,
+     "fields": {
+      "mode": {
+       "type": "string",
+       "values": [
+        "half",
+        "fast"
+       ]
+      },
+      "rects": {
+       "type": "table",
+       "doc": "{{x, y, w, h}, ...}"
+      }
+     }
+    }
+   ],
+   "vararg": false,
+   "returns": "nothing",
+   "fails": [],
+   "errors": [
+    "commit: mode fast or half"
+   ],
+   "doc": "上屏。不给 rects 时用自上次提交以来画过的范围；矩形是提示（最多 16 个），宿主可合并。mode=\"half\" 在自然停顿处请求一次清残影（换页、开局、结果页）。",
+   "example": "bobo.canvas.commit{rects = {{x, y, w, h}}, mode = \"fast\"}",
+   "deprecated": null
+  },
+  {
+   "name": "bobo.canvas.request_full",
+   "module": "bobo.canvas",
+   "c": "c_requestFull",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 530,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [],
+   "vararg": false,
+   "returns": "nothing",
+   "fails": [],
+   "errors": [],
+   "doc": "请求一次全刷，由宿主决定时机（下一次 commit 改为 half）。宿主另外每 30 次快刷自动补一次 half。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.ui.region",
+   "module": "bobo.ui",
+   "c": "u_region",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 546,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "id",
+     "type": "string",
+     "required": true,
+     "doc": "≤ 31 字节"
+    },
+    {
+     "index": 2,
+     "name": "x",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 3,
+     "name": "y",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 4,
+     "name": "w",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 5,
+     "name": "h",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 6,
+     "name": "index",
+     "type": "integer",
+     "required": false,
+     "default": "0",
+     "doc": "同一 id 下的序号，随 action 事件送回"
+    }
+   ],
+   "vararg": false,
+   "returns": "true | nil, \"limit\"",
+   "fails": [
+    "limit"
+   ],
+   "errors": [],
+   "doc": "登记命中区域；点在区域里 → action 事件（后登记的优先）。满 64 个返回 nil, \"limit\"。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.ui.clear_regions",
+   "module": "bobo.ui",
+   "c": "u_clearRegions",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 555,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [],
+   "vararg": false,
+   "returns": "nothing",
+   "fails": [],
+   "errors": [],
+   "doc": "清空命中区域。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.ui.hit",
+   "module": "bobo.ui",
+   "c": "u_hit",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 560,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "x",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 2,
+     "name": "y",
+     "type": "integer",
+     "required": true
+    }
+   ],
+   "vararg": false,
+   "returns": "id, index | nothing",
+   "fails": [],
+   "errors": [],
+   "doc": "某点落在哪个区域。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.ui.wrap",
+   "module": "bobo.ui",
+   "c": "u_wrap",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 576,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "text",
+     "type": "string",
+     "required": true
+    },
+    {
+     "index": 2,
+     "name": "w",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 3,
+     "name": "font",
+     "type": "font",
+     "required": false,
+     "default": "Font::Body"
+    },
+    {
+     "index": 4,
+     "name": "bold",
+     "type": "boolean",
+     "required": false
+    }
+   ],
+   "vararg": false,
+   "returns": "{line, ...}",
+   "fails": [],
+   "errors": [],
+   "doc": "折行（中文逐字、西文按词，识别 \\n），最多 64 行。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.ui.text",
+   "module": "bobo.ui",
+   "c": "u_text",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 632,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "opts",
+     "type": "table",
+     "required": true,
+     "fields": {
+      "x": {
+       "type": "integer",
+       "default": "si.safe.x"
+      },
+      "y": {
+       "type": "integer",
+       "default": "si.safe.y"
+      },
+      "w": {
+       "type": "integer",
+       "default": "si.safe.x + si.safe.w - x"
+      },
+      "max_lines": {
+       "type": "integer",
+       "default": "0"
+      },
+      "gap": {
+       "type": "integer",
+       "default": "0"
+      },
+      "bold": {
+       "type": "boolean",
+       "default": "false"
+      },
+      "align": {
+       "type": "string",
+       "values": [
+        "left",
+        "center",
+        "right"
+       ]
+      },
+      "ink": {
+       "type": "ink"
+      },
+      "font": {
+       "type": "font"
+      },
+      "text": {
+       "type": "string",
+       "doc": "必填"
+      }
+     }
+    }
+   ],
+   "vararg": false,
+   "returns": "height, lines",
+   "fails": [],
+   "errors": [
+    "ui.text: text longer than 4096 bytes",
+    "ui.text: text missing"
+   ],
+   "doc": "画折行文字；超出 max_lines 时末行加「…」。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.ui.button",
+   "module": "bobo.ui",
+   "c": "u_button",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 666,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "opts",
+     "type": "table",
+     "required": true,
+     "fields": {
+      "h": {
+       "type": "integer",
+       "default": "c.lineHeight(font) + px(si, 24)"
+      },
+      "w": {
+       "type": "integer",
+       "default": "c.measure(font, text, true) + px(si, 48)"
+      },
+      "x": {
+       "type": "integer",
+       "default": "si.safe.x"
+      },
+      "y": {
+       "type": "integer",
+       "default": "si.safe.y"
+      },
+      "index": {
+       "type": "integer",
+       "default": "0"
+      },
+      "primary": {
+       "type": "boolean",
+       "default": "false"
+      },
+      "selected": {
+       "type": "boolean",
+       "default": "false"
+      },
+      "id": {
+       "type": "string"
+      },
+      "text": {
+       "type": "string"
+      },
+      "font": {
+       "type": "font"
+      }
+     }
+    }
+   ],
+   "vararg": false,
+   "returns": "{x, y, w, h}",
+   "fails": [],
+   "errors": [],
+   "doc": "系统样式按钮：主按钮/选中为黑色胶囊白字，其余为粗体字；有 id 时自动登记区域。kit.lua 的 K.button 是更完整的版本（描边、焦点环）。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.ui.list",
+   "module": "bobo.ui",
+   "c": "u_list",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 695,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "opts",
+     "type": "table",
+     "required": true,
+     "fields": {
+      "x": {
+       "type": "integer",
+       "default": "si.safe.x"
+      },
+      "y": {
+       "type": "integer",
+       "default": "si.safe.y"
+      },
+      "w": {
+       "type": "integer",
+       "default": "si.safe.x + si.safe.w - x"
+      },
+      "row_h": {
+       "type": "integer",
+       "default": "c.lineHeight(font) + px(si, 28)"
+      },
+      "selected": {
+       "type": "integer",
+       "default": "0"
+      },
+      "first": {
+       "type": "integer",
+       "default": "1"
+      },
+      "rows": {
+       "type": "integer",
+       "default": "fit"
+      },
+      "id": {
+       "type": "string"
+      },
+      "font": {
+       "type": "font"
+      },
+      "items": {
+       "type": "table",
+       "doc": "{\"文本\" | {text=, detail=}, ...}"
+      }
+     }
+    }
+   ],
+   "vararg": false,
+   "returns": "height, rows",
+   "fails": [],
+   "errors": [
+    "ui.list: items must be a table"
+   ],
+   "doc": "列表：选中行反色，每行登记 (id, 序号)。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.ui.dialog",
+   "module": "bobo.ui",
+   "c": "u_dialog",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 758,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "opts",
+     "type": "table",
+     "required": true,
+     "fields": {
+      "title": {
+       "type": "string"
+      },
+      "text": {
+       "type": "string"
+      },
+      "buttons": {
+       "type": "table",
+       "doc": "{{id=, text=}, ...}"
+      }
+     }
+    }
+   ],
+   "vararg": false,
+   "returns": "{x, y, w, h}",
+   "fails": [],
+   "errors": [],
+   "doc": "对话框：背景加网点（不擦原画面）+ 白色面板；清空旧区域，只登记自己的按钮（最多 3 个，最后一个为主按钮）。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.ui.show",
+   "module": "bobo.ui",
+   "c": "u_show",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 833,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "opts",
+     "type": "table",
+     "required": true,
+     "fields": {
+      "title": {
+       "type": "string"
+      },
+      "lines": {
+       "type": "table",
+       "doc": "字符串数组"
+      }
+     }
+    }
+   ],
+   "vararg": false,
+   "returns": "true",
+   "fails": [],
+   "errors": [],
+   "doc": "M1 草案的整屏文字帧（兼容用）：清屏、标题、逐行折行、提交。",
+   "example": null,
+   "deprecated": "新应用用 canvas + kit.lua"
+  },
+  {
+   "name": "bobo.state.get",
+   "module": "bobo.state",
+   "c": "storeGet",
+   "file": "lib/BoboLua/src/LuaStore.cpp",
+   "line": 222,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "key",
+     "type": "string",
+     "required": true,
+     "inferred": false
+    }
+   ],
+   "vararg": false,
+   "returns": "string | nil",
+   "fails": [
+    "invalid",
+    "io"
+   ],
+   "errors": [],
+   "doc": "读一个键：未设置返回 nil（只有一个值）；读取失败 nil, \"io\"；键不合法 nil, \"invalid\"。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.state.set",
+   "module": "bobo.state",
+   "c": "storeSet",
+   "file": "lib/BoboLua/src/LuaStore.cpp",
+   "line": 231,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "key",
+     "type": "string",
+     "required": true,
+     "inferred": false
+    },
+    {
+     "index": 2,
+     "name": "value",
+     "type": "string|number|boolean|nil",
+     "required": false,
+     "inferred": false
+    }
+   ],
+   "vararg": false,
+   "returns": "true",
+   "fails": [
+    "invalid",
+    "io",
+    "limit"
+   ],
+   "errors": [],
+   "doc": "写一个键：值为字符串/数字/布尔（存为字符串），nil = 删除。返回 true 时已落盘；失败时内存中的值回滚。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.state.delete",
+   "module": "bobo.state",
+   "c": "storeDelete",
+   "file": "lib/BoboLua/src/LuaStore.cpp",
+   "line": 238,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "key",
+     "type": "string",
+     "required": true,
+     "inferred": false
+    }
+   ],
+   "vararg": false,
+   "returns": "true",
+   "fails": [
+    "invalid",
+    "io",
+    "limit"
+   ],
+   "errors": [],
+   "doc": "删除一个键。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.state.keys",
+   "module": "bobo.state",
+   "c": "storeKeys",
+   "file": "lib/BoboLua/src/LuaStore.cpp",
+   "line": 245,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "prefix",
+     "type": "string",
+     "required": false,
+     "default": "\"\""
+    }
+   ],
+   "vararg": false,
+   "returns": "{key, ...}",
+   "fails": [
+    "io"
+   ],
+   "errors": [],
+   "doc": "排序后的键数组。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.time.ms",
+   "module": "bobo.time",
+   "c": "t_ms",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 878,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [],
+   "vararg": false,
+   "returns": "integer",
+   "fails": [],
+   "errors": [],
+   "doc": "单调毫秒（开机以来）。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.time.now",
+   "module": "bobo.time",
+   "c": "t_now",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 883,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [],
+   "vararg": false,
+   "returns": "integer | nil",
+   "fails": [],
+   "errors": [],
+   "doc": "UTC 秒；时钟从未校准时返回 nil（要处理）。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.time.tz",
+   "module": "bobo.time",
+   "c": "t_tz",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 890,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [],
+   "vararg": false,
+   "returns": "integer",
+   "fails": [],
+   "errors": [],
+   "doc": "本地时区偏移秒（含夏令时）。本地日期 = (now + tz) // 86400。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.timer.after",
+   "module": "bobo.timer",
+   "c": "t_after",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 895,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "ms",
+     "type": "integer",
+     "required": true,
+     "checks": [
+      "0..86400000 ms"
+     ]
+    }
+   ],
+   "vararg": false,
+   "returns": "id",
+   "fails": [
+    "limit"
+   ],
+   "errors": [],
+   "doc": "单次计时器，0–86400000 ms；after(0) = 下一轮继续（分片计算）。到点收到 {type=\"timer\", id=}。满 8 个返回 nil, \"limit\"。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.timer.cancel",
+   "module": "bobo.timer",
+   "c": "t_cancel",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 910,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "id",
+     "type": "integer",
+     "required": true
+    }
+   ],
+   "vararg": false,
+   "returns": "boolean",
+   "fails": [],
+   "errors": [],
+   "doc": "取消计时器。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.random.seed",
+   "module": "bobo.random",
+   "c": "r_seed",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 923,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [],
+   "vararg": false,
+   "returns": "integer",
+   "fails": [],
+   "errors": [],
+   "doc": "64 位随机种子（硬件随机数 + 计时器，断网可用，不是密码学接口）。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.alarm.at",
+   "module": "bobo.alarm",
+   "c": "a_at",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 932,
+   "since": 7,
+   "status": "stub",
+   "permission": "alarm",
+   "params": [
+    {
+     "index": 1,
+     "name": "utc",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "index": 2,
+     "name": "opts",
+     "type": "table",
+     "required": false,
+     "fields": {
+      "title": {
+       "type": "string"
+      }
+     }
+    }
+   ],
+   "vararg": false,
+   "returns": "id",
+   "fails": [
+    "busy",
+    "denied",
+    "io",
+    "unavailable"
+   ],
+   "errors": [],
+   "doc": "定时提醒。应用不在前台时不运行脚本，只由系统提醒。当前固件返回 nil, \"unavailable\"。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.alarm.cancel",
+   "module": "bobo.alarm",
+   "c": "a_cancel",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 944,
+   "since": 7,
+   "status": "stub",
+   "permission": "alarm",
+   "params": [
+    {
+     "index": 1,
+     "name": "id",
+     "type": "integer",
+     "required": true
+    }
+   ],
+   "vararg": false,
+   "returns": "true",
+   "fails": [
+    "busy",
+    "denied",
+    "io",
+    "unavailable"
+   ],
+   "errors": [],
+   "doc": "取消提醒。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.haptic.pulse",
+   "module": "bobo.haptic",
+   "c": "h_pulse",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 953,
+   "since": 7,
+   "status": "implemented",
+   "permission": "haptic",
+   "params": [
+    {
+     "index": 1,
+     "name": "ms",
+     "type": "integer",
+     "required": false,
+     "default": "30",
+     "checks": [
+      "1..500 ms"
+     ]
+    }
+   ],
+   "vararg": false,
+   "returns": "true",
+   "fails": [
+    "busy",
+    "denied",
+    "io",
+    "unavailable"
+   ],
+   "errors": [],
+   "doc": "振动一次（受用户「振动」设置约束），≥ 60 ms 为长振。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.buttons.bind",
+   "module": "bobo.buttons",
+   "c": "b_bind",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 992,
+   "since": 7,
+   "status": "implemented",
+   "permission": "buttons",
+   "params": [
+    {
+     "index": 1,
+     "name": "source",
+     "type": "string",
+     "required": true,
+     "values": [
+      "up",
+      "down"
+     ]
+    },
+    {
+     "index": 2,
+     "name": "gesture",
+     "type": "string",
+     "required": true,
+     "values": [
+      "short",
+      "long",
+      "double"
+     ]
+    },
+    {
+     "index": 3,
+     "name": "action",
+     "type": "string",
+     "required": false,
+     "default": "nullptr",
+     "values": [
+      "up",
+      "down",
+      "left",
+      "right",
+      "confirm",
+      "back",
+      "none"
+     ]
+    }
+   ],
+   "vararg": false,
+   "returns": "true",
+   "fails": [
+    "denied",
+    "invalid",
+    "limit",
+    "unavailable"
+   ],
+   "errors": [],
+   "doc": "把侧键 up/down 的短按或长按改写为另一个逻辑键（如 \"confirm\"），只在本应用前台时生效；action 为 nil 或 \"none\" 时解绑；gesture \"double\" 返回 unavailable。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.buttons.unbind",
+   "module": "bobo.buttons",
+   "c": "b_unbind",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 1030,
+   "since": 7,
+   "status": "implemented",
+   "permission": "buttons",
+   "params": [
+    {
+     "index": 1,
+     "name": "source",
+     "type": "string",
+     "required": true,
+     "values": [
+      "up",
+      "down"
+     ]
+    },
+    {
+     "index": 2,
+     "name": "gesture",
+     "type": "string",
+     "required": true,
+     "values": [
+      "short",
+      "long",
+      "double"
+     ]
+    },
+    {
+     "index": 3,
+     "name": "action",
+     "type": "string",
+     "required": false,
+     "default": "nullptr"
+    }
+   ],
+   "vararg": false,
+   "returns": "true",
+   "fails": [
+    "denied",
+    "invalid",
+    "limit",
+    "unavailable"
+   ],
+   "errors": [],
+   "doc": "解绑。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.reader.open",
+   "module": "bobo.reader",
+   "c": "rd_open",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 1036,
+   "since": 7,
+   "status": "stub",
+   "permission": "reader.open",
+   "params": [
+    {
+     "index": 1,
+     "name": "ref",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "vararg": false,
+   "returns": "handle",
+   "fails": [
+    "busy",
+    "denied",
+    "io",
+    "unavailable"
+   ],
+   "errors": [],
+   "doc": "用系统阅读器打开应用自带的内容（ref 为相对应用目录的路径）。结果事件 {type=\"reader\", handle, outcome, percent}。当前固件返回 nil, \"unavailable\"。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.input.text",
+   "module": "bobo.input",
+   "c": "in_text",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 965,
+   "since": 7,
+   "status": "implemented",
+   "permission": null,
+   "params": [
+    {
+     "index": 1,
+     "name": "opts",
+     "type": "table",
+     "required": false,
+     "fields": {
+      "max": {
+       "type": "integer",
+       "default": "256",
+       "doc": "1–1024 字节"
+      },
+      "title": {
+       "type": "string"
+      },
+      "initial": {
+       "type": "string",
+       "doc": "≤ 1024 字节"
+      }
+     }
+    }
+   ],
+   "vararg": false,
+   "returns": "true",
+   "fails": [
+    "busy",
+    "io",
+    "unavailable"
+   ],
+   "errors": [],
+   "doc": "打开系统键盘（盖在应用上，不阻塞）；结果以 {type=\"text\", ok=, value=} 事件送回，之后还会收到 resume / redraw。同一时间只能开一个（再调用返回 nil, \"busy\"）。系统键盘目前不能输入中文。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.playback.play",
+   "module": "bobo.playback",
+   "c": "pb_play",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 1046,
+   "since": 7,
+   "status": "stub",
+   "permission": "playback",
+   "params": [
+    {
+     "index": 1,
+     "name": "refs",
+     "type": "string|table",
+     "required": true
+    }
+   ],
+   "vararg": false,
+   "returns": "handle",
+   "fails": [
+    "busy",
+    "denied",
+    "io",
+    "unavailable"
+   ],
+   "errors": [],
+   "doc": "播放应用自带的音频（一个或一组 ref，最多 8 个）。当前固件返回 nil, \"unavailable\"。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.playback.pause",
+   "module": "bobo.playback",
+   "c": "pb_pause",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 1075,
+   "since": 7,
+   "status": "stub",
+   "permission": "playback",
+   "params": [
+    {
+     "index": 1,
+     "name": "handle",
+     "type": "integer",
+     "required": true
+    }
+   ],
+   "vararg": false,
+   "returns": "true",
+   "fails": [
+    "busy",
+    "denied",
+    "io",
+    "unavailable"
+   ],
+   "errors": [],
+   "doc": "暂停。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.playback.resume",
+   "module": "bobo.playback",
+   "c": "pb_resume",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 1076,
+   "since": 7,
+   "status": "stub",
+   "permission": "playback",
+   "params": [
+    {
+     "index": 1,
+     "name": "handle",
+     "type": "integer",
+     "required": true
+    }
+   ],
+   "vararg": false,
+   "returns": "true",
+   "fails": [
+    "busy",
+    "denied",
+    "io",
+    "unavailable"
+   ],
+   "errors": [],
+   "doc": "继续。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.playback.stop",
+   "module": "bobo.playback",
+   "c": "pb_stop",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 1077,
+   "since": 7,
+   "status": "stub",
+   "permission": "playback",
+   "params": [
+    {
+     "index": 1,
+     "name": "handle",
+     "type": "integer",
+     "required": true
+    }
+   ],
+   "vararg": false,
+   "returns": "true",
+   "fails": [
+    "busy",
+    "denied",
+    "io",
+    "unavailable"
+   ],
+   "errors": [],
+   "doc": "停止。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.playback.next",
+   "module": "bobo.playback",
+   "c": "pb_next",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 1078,
+   "since": 7,
+   "status": "stub",
+   "permission": "playback",
+   "params": [
+    {
+     "index": 1,
+     "name": "handle",
+     "type": "integer",
+     "required": true
+    }
+   ],
+   "vararg": false,
+   "returns": "true",
+   "fails": [
+    "busy",
+    "denied",
+    "io",
+    "unavailable"
+   ],
+   "errors": [],
+   "doc": "下一首。",
+   "example": null,
+   "deprecated": null
+  },
+  {
+   "name": "bobo.playback.query",
+   "module": "bobo.playback",
+   "c": "pb_query",
+   "file": "lib/BoboLua/src/LuaApi.cpp",
+   "line": 1080,
+   "since": 7,
+   "status": "stub",
+   "permission": "playback",
+   "params": [
+    {
+     "index": 1,
+     "name": "handle",
+     "type": "integer",
+     "required": true
+    }
+   ],
+   "vararg": false,
+   "returns": "{state=\"stopped\"|\"playing\"|\"paused\"|\"interrupted\", index, count}",
+   "fails": [
+    "busy",
+    "denied",
+    "io",
+    "unavailable"
+   ],
+   "errors": [],
+   "doc": "播放状态。",
+   "example": null,
+   "deprecated": null
+  }
+ ]
+}

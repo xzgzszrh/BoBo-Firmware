@@ -1,0 +1,15 @@
+{
+  "id": "ink-habits",
+  "name": "习惯打卡",
+  "name_zh_hant": "習慣打卡",
+  "name_en": "Habits",
+  "version": "2.0.1",
+  "api": 7,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "tools",
+  "developer": "BoBoOS",
+  "description": "每天一点打卡：今日清单、连续天数、月历回看与补打、每周目标。全部存在本机。",
+  "permissions": []
+}

@@ -1,0 +1,93 @@
+# ink-sudoku (数独): home -> new (generator) -> game (select, digits, notes, undo, key digit row) -> resume ->
+# records -> help -> hints to the end -> result
+shot 01-home
+tap_id new
+shot 02-game
+key down
+shot 03-selected
+tap_id digit 5
+shot 04-digit
+tap_id pen
+key down
+tap_id digit 1
+tap_id digit 2
+tap_id digit 9
+shot 05-notes
+tap_id pen
+key down long
+key down
+key down
+shot 06-key-digit-row
+key down long
+shot 07-key-entered
+tap_id grid
+shot 08-tap-center
+restart
+shot 09-resumed
+tap_id kb
+tap_id records
+shot 10-records
+tap_id kb
+tap_id kt 1
+shot 11-help
+tap_id kb
+tap_id continue
+# undo the five entries above, then let the hints finish the puzzle
+tap_id undo
+tap_id undo
+tap_id undo
+tap_id undo
+tap_id undo
+shot 12-undone
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+tap_id hint
+shot 13-one-left
+tap_id hint
+shot 14-solved
+tap_id dlg 1
+tap_id level 3
+tap_id new
+shot 15-hard
+tap_id kb
+tap_id records
+shot 16-records-after

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BoBo 轻应用预览</title>
+<style>
+  :root { color-scheme: light; font: 14px/1.5 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  body { margin: 0; background: #e9e7e2; color: #222; }
+  main { display: flex; gap: 16px; padding: 12px; align-items: flex-start; flex-wrap: wrap; }
+  .device { background: #3a3a3a; padding: 18px 14px; border-radius: 22px; box-shadow: 0 6px 24px #0003; }
+  canvas { display: block; background: #fff; image-rendering: pixelated; touch-action: none; cursor: pointer; }
+  .side { min-width: 240px; max-width: 420px; flex: 1; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; }
+  button, select { font: inherit; padding: 4px 10px; border: 1px solid #555; background: #fff; border-radius: 6px; cursor: pointer; }
+  button:active { background: #222; color: #fff; }
+  #log { height: 260px; overflow: auto; background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 6px;
+         font: 12px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+  .err { color: #b00020; font-weight: 600; }
+  .hint { color: #666; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="device"><canvas id="screen" width="480" height="800"></canvas></div>
+  <div class="side">
+    <div class="row">
+      <select id="board" title="板型"></select>
+      <button id="restart" title="停止再启动（检验存档）">重启应用</button>
+      <button id="reset" title="清空存档后重新开始">清空存档</button>
+    </div>
+    <div class="row">
+      <button data-key="up">上键</button><button data-key="down">下键</button><button data-key="confirm" title="仅在应用借到短按时送达">确定</button>
+      <button data-key="up" data-long="1">长按上</button><button data-key="down" data-long="1">长按下</button>
+      <button id="cover" title="被控制中心盖住再回来">遮挡/恢复</button>
+    </div>
+    <div class="row"><label><input type="file" id="file" accept=".lua,.json" multiple> 打开 main.lua / app.json</label></div>
+    <p class="hint">点 = 点按，按住 0.5 秒 = 长按，拖动 = 滑动（从最左 5% 起手的右滑是系统返回）。方向键 ↑↓ = 上/下键，按住 = 长按。计时器按真实时间走。</p>
+    <div id="log"></div>
+  </div>
+</main>
+<script type="module">
+import { loadLuaSim } from './luasim.mjs';
+
+const params = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+const canvas = $('screen'), ctx = canvas.getContext('2d'), logEl = $('log');
+const app = { files: null, source: null, manifest: { id: 'preview' }, spec: null };
+let sim, session, board = params.get('board') || 's3', covered = false, lastSerial = -1, timer = 0;
+
+function log(text, cls) {
+  const div = document.createElement('div');
+  if (cls) div.className = cls;
+  div.textContent = text;
+  logEl.append(div);
+  while (logEl.childNodes.length > 400) logEl.firstChild.remove();
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function post(msg) { if (parent !== window) parent.postMessage({ source: 'luasim', ...msg }, '*'); }
+
+function paint() {
+  if (!session) return;
+  const serial = session.serial();
+  if (serial === lastSerial) return;
+  lastSerial = serial;
+  const { w, h, data } = session.rgba();
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; fit(); }
+  ctx.putImageData(new ImageData(data, w, h), 0, 0);
+}
+function fit() {
+  const maxH = Math.max(400, innerHeight - 70), scale = Math.min(1, maxH / canvas.height, (innerWidth - 40) / canvas.width);
+  canvas.style.width = `${Math.round(canvas.width * scale)}px`;
+  canvas.style.height = `${Math.round(canvas.height * scale)}px`;
+}
+addEventListener('resize', fit);
+
+function step(s) {
+  if (!s) return;
+  for (const l of s.logs) log(l.replace(/^[^:]+: /, '· '));
+  for (const n of s.notes) log(`  ${n}`);
+  if (s.error) {
+    const where = s.error.source ? ` (${s.error.source.file}:${s.error.source.line})` : '';
+    log(`${s.error.kind} 错误: ${s.error.message}${where}`, 'err');
+    if (s.error.traceback) log(s.error.traceback, 'err');
+  }
+  post({ type: 'step', step: s });
+  paint();
+}
+function cmd(line) { if (session) step(session.cmd(line)); }
+
+function start(keepData) {
+  const data = keepData && session ? session.files() : undefined;
+  session?.close();
+  lastSerial = -1;
+  if (!app.source && !app.files) { log('还没有应用：用 ?src=main.lua 的地址、postMessage 或上面的「打开」载入。'); return; }
+  session = sim.session({ board, manifest: app.manifest, source: app.source ?? undefined, files: app.files ?? undefined, spec: app.spec ?? undefined, data });
+  log(`— ${board} ${session.width}×${session.height} 启动 ${app.manifest.id}`);
+  step(session.start());
+}
+
+// Real-time clock for the app's timers: the simulator's clock only moves when told to.
+function tick() {
+  clearInterval(timer);
+  let last = performance.now();
+  timer = setInterval(() => {
+    const now = performance.now(), ms = Math.round(now - last);
+    last = now;
+    if (session && !covered && ms > 0) { const s = session.cmd(`wait ${ms}`); if (s && (s.changed || s.error || s.logs.length)) step(s); }
+  }, 200);
+}
+
+// Pointer: tap, long tap (>= 500 ms without moving), drag = swipe.
+let down = null;
+function point(e) {
+  const r = canvas.getBoundingClientRect();
+  return [Math.round((e.clientX - r.left) * canvas.width / r.width), Math.round((e.clientY - r.top) * canvas.height / r.height)];
+}
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); down = { p: point(e), t: performance.now() }; });
+canvas.addEventListener('pointerup', e => {
+  if (!down) return;
+  const [x1, y1] = down.p, [x2, y2] = point(e), dist = Math.hypot(x2 - x1, y2 - y1);
+  if (dist > canvas.width * 0.06) cmd(`drag ${x1} ${y1} ${x2} ${y2}`);
+  else cmd(`${performance.now() - down.t >= 500 ? 'long_tap' : 'tap'} ${x1} ${y1}`);
+  down = null;
+});
+const keyDown = {};
+addEventListener('keydown', e => {
+  const k = { ArrowUp: 'up', ArrowDown: 'down' }[e.key];
+  if (!k || e.repeat) return;
+  e.preventDefault();
+  keyDown[k] = setTimeout(() => { keyDown[k] = null; cmd(`key ${k} long`); }, 500);
+});
+addEventListener('keyup', e => {
+  const k = { ArrowUp: 'up', ArrowDown: 'down' }[e.key];
+  if (!k || !keyDown[k]) return;
+  clearTimeout(keyDown[k]);
+  keyDown[k] = null;
+  cmd(`key ${k}`);
+});
+document.querySelectorAll('[data-key]').forEach(b => b.addEventListener('click', () => cmd(`key ${b.dataset.key}${b.dataset.long ? ' long' : ''}`)));
+$('restart').onclick = () => cmd('restart');
+$('reset').onclick = () => { session?.close(); session = null; start(false); };
+$('cover').onclick = () => { covered = !covered; cmd(covered ? 'cover' : 'uncover'); };
+$('board').onchange = e => { board = e.target.value; start(true); };
+$('file').onchange = async e => {
+  for (const f of e.target.files) {
+    const t = await f.text();
+    if (f.name.endsWith('.json')) app.manifest = JSON.parse(t);
+    else { app.source = t; app.files = null; }
+  }
+  start(false);
+};
+
+// Embedding: parent.postMessage({ type: 'load', source | files, spec?, manifest, board? }, origin)
+//            and { type: 'command', line }. Replies: { source: 'luasim', type: 'ready' | 'step', ... }.
+addEventListener('message', e => {
+  const m = e.data;
+  if (!m || typeof m !== 'object') return;
+  if (m.type === 'load') {
+    Object.assign(app, { source: m.source ?? null, files: m.files ?? null, spec: m.spec ?? null, manifest: m.manifest ?? { id: 'preview' } });
+    if (m.board) board = m.board;
+    $('board').value = board;
+    start(false);
+  } else if (m.type === 'command' && typeof m.line === 'string') cmd(m.line);
+});
+
+// The SD system font (every device has it) when it is served next to this page (?sysfont=0: a board without it).
+if (params.get('sysfont') !== '0') {
+  try { sim = await loadLuaSim({ systemFontUrl: new URL('./BoBoSerifSC-Regular.ttf', import.meta.url) }); } catch { sim = null; }
+}
+sim ??= await loadLuaSim();
+for (const b of sim.boards) $('board').add(new Option(b.label, b.name, false, b.name === board));
+log(`luasim ${sim.version} 已加载${sim.systemFont ? '（含系统字库）' : '（没有系统字库：基础字形之外的字是空白，真机上不会）'}`);
+if (params.get('src')) {
+  app.source = await (await fetch(params.get('src'))).text();
+  if (params.get('manifest')) app.manifest = await (await fetch(params.get('manifest'))).json();
+  start(false);
+}
+tick();
+post({ type: 'ready', version: sim.version, boards: sim.boards });
+</script>
+</body>
+</html>

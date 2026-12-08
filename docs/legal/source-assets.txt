@@ -1,0 +1,67 @@
+源码素材随附说明
+
+FW = 本固件仓库，SDK = 其 freeink-sdk 子模块，SF = 思澈板仓 bobo-sifli。核对版本时以
+FW 的 `git ls-tree HEAD freeink-sdk` 和 SF 的 `app/fwsrc.lock` 为准。路径相对于各自仓根。
+下面列出随源码分发的素材和数据的来源、适用条款，以及分发时应随附的原文。
+复制或修改这些文件时，请连同所列许可和声明一起保留。
+
+面板波形
+
+• Metalio E-Ink 4 Plus 的 my_waveform_{du,gc,gl}.h（SDK:libs/display/epdiy/src/waveforms/）
+  来自 CloudZao/Metalio-E-INK4-Plus@690a023c66862af103a3187464373ee7c5efcd14 的
+  main/boards/metalio-e-ink4-plus/display/，字节相同（见 epdiy/WAVEFORM-SOURCES.tsv）。
+  按厂商 MIT 许可分发（epdiy/licenses/Metalio-MIT.txt，深圳芯智未来科技有限公司及项目
+  贡献者，2025）；厂商合作开发者已于 2026-12 确认可按 MIT 随源码分发、修改并编入固件。
+• 同目录 my_gray8_gc16.h、my_gray8_gl16.h 的头注标明 Apache-2.0，出处为
+  wegooo-cell/read-pico-reader 的 gray8_gc16.h、gray8_gl16.h。随表保留头注、
+  LICENSE.gray8（Copyright 2026 mindreset）和 epdiy/licenses/Apache-2.0.txt；改动须标明。
+• SDK 其他面板的查找表（libs/display/FreeInkDisplay/src/lut/、epdiy 内置的 epdiy_*.h 等）
+  随 FreeInk SDK 及 EPDiy 上游分发，保留各自文件头及 SDK NOTICE、epdiy/LICENSE。
+• 思澈：波形文件 epd_waveform.bin 和读取库 libepd_waveform_bin_reader_gcc.a 不在本组仓库里，
+  由构建时从 SiFli-EPD-Platform@74d2dafe859489de1b9962bb636a4079c42a0b2e 与
+  SiFli-SDK@f0cb4ac0dfaf07a19b1a632717b80b60f4f22885 取得，按其各自条款使用。
+  SF:third_party/sifli-epd-platform/{NOTICE.md,LICENSE} 是移植源码的出处和 Apache-2.0 原文。
+
+字体
+
+• FW:assets/fonts/BoBoSerifSC-Base.ttf 及 bobo_digits_*.h 来自 Adobe Source Han Serif SC
+  2.003R（默认 SemiBold），随附 OFL.txt、UPSTREAM.txt；修改版沿用 OFL，不使用保留名
+  Source。OFL 原件列 2017–2022，字内版权列 2017–2024，两者都保留。
+• FW:lib/EpdFont/builtinFonts/source/ 的 NotoSans、OpenDyslexic（保留名）各带本目录
+  OFL.txt。SF:third_party/fonts/Montserrat/ 与 SF:resources/demo/font/ 各带本目录
+  OFL.txt（及 UPSTREAM.txt）。OFL 字体不可单独售卖。
+• 可下载字体：FW:lib/EpdFont/scripts/sd-fonts.yaml 只列下载地址和名称，字体文件不在
+  仓库里，按各字体自己的许可使用。
+• 测试字体：SDK:libs/book/FreeInkBook/test/fixtures/fonts/DejaVuSans.ttf 随 DEJAVU-LICENSE；
+  FW 测试子集的来源见 test/publisher_font/make_fixture.py，同目录 DEJAVU-LICENSE.txt 随附。
+
+图标与图片
+
+• Lucide：FW:assets/icons/lucide/{README.md,LICENSE}（layout-grid 0.468.0）、
+  src/components/icons/lucide-static/{SOURCE.txt,LICENSE}（1.77.0）、SDK 子模块
+  libs/assets/Icons/lucide@c81680e066f45b640743ca78ae36cdedda3f0318（ISC，所列 Feather
+  图标另附 MIT）。由这些图标生成的位图随同许可。
+• SF:resources/demo/ink-v1 的四个 icon.png 随 ink-v1/LICENSE（CrossPoint Reader MIT）。
+• BoBo 品牌、壁纸与宠物素材（FW:src/images/bobo/、src/images/Logo120.*、docs/brand/、
+  assets/pet/、src/pet/PetSprites.h）及其生成脚本是本项目自有素材，按本仓库许可分发。
+  BoBo 名称和标识的商标性使用不因代码许可而授予。
+
+文本数据
+
+• Unicode：FW:lib/MiniBidi/bidiclasses.t、bidi_pairs.t、lib/Utf8/Utf8ComposeTable.h，以及
+  SDK:libs/book/FreeInkBook/third_party/unicode/ 与 include/text/arab_shaping.h 派生自
+  Unicode 字符数据库（UCD 17.0.0；NFC 组合表由 Python unicodedata 生成）。按 Unicode
+  License v3 分发，原文见本目录 UNICODE-LICENSE-V3.txt 及 SDK 该目录的 LICENSE。
+  libunibreak 的 *data.c 随其 LICENCE。
+• GB18030/GBK 映射：FW:lib/Txt/GbkTable.h 由 scripts/gen_gbk_table.py 用 Python 自带的
+  gb18030/gbk 编解码器生成；繁简映射 bobo_t2s.h 由 scripts/generate_t2s_table.py、
+  t2s_map.py 生成。可用这些脚本重新生成。
+• HTML 命名实体：FW:lib/Epub/Epub/htmlEntities.{cpp,h} 派生自
+  atomic14/diy-esp32-epub-reader@2c2f57fdd7e2a788d14a0bcb26b9e845a47aac42 的
+  lib/Epub/RubbishHtmlParser/htmlEntities.cpp，MIT，Copyright (c) 2021 Chris Greening，
+  原文随附为本目录 ATOMIC14-MIT.txt。
+
+固件镜像
+
+分发编译好的固件时，另须满足镜像所链接的库的条款，例如 4.7 寸 Plus 静态链接的
+EPDiy（LGPL-3.0，需能用修改过的库重新链接），见 NOTICE.md。

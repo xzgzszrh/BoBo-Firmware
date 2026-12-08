@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "prefix": "mcd",
+  "requires": ["token"],
+  "remote": {
+    "url": "https://mcp.mcd.cn",
+    "headers": {"Authorization": "Bearer {{state.token}}"},
+    "exclude": ["create-order"]
+  }
+}

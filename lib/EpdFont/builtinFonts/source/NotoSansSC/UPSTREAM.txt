@@ -1,0 +1,41 @@
+Noto Sans SC 2.004 - SIL Open Font License 1.1 (OFL.txt, verbatim from the release)
+Copyright 2014-2021 Adobe (http://www.adobe.com/). Noto is a trademark of Google Inc.
+Noto Sans SC is the Simplified Chinese build of Source Han Sans.
+
+Repository: https://github.com/notofonts/noto-cjk
+Release: Sans2.004
+Asset: https://github.com/notofonts/noto-cjk/releases/download/Sans2.004/18_NotoSansSC.zip
+  50077940 bytes, SHA-256 4d107c09ada479d3e48b6e78c83835773cbd9214bf6e12cdb7b60f8e068292ec
+Face used: NotoSansSC-Regular.otf from that archive
+  8331336 bytes, SHA-256 faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9
+License: LICENSE from that archive, kept here as OFL.txt
+  SHA-256 6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2
+
+Use: none in the current build. Until 2026-11 it was the face of the resident
+UI glyphs lib/EpdFont/builtinFonts/bobo_ui_{8,10,12,15}.h, which are gone: UI
+text renders from the TrueType system font (assets/fonts/UPSTREAM.txt). The
+release asset stays pinned in scripts/generate_digit_fonts.py.
+
+Local changes (the generated glyph tables are a Modified Version under the
+OFL and are named bobo_ui_*, not after the original font):
+- Subset to Latin-1, the common CJK set and the characters of the Chinese and
+  English UI strings.
+- hhea/OS/2 ascent and descent replaced with the previous UI face's ratios
+  (0.883 / -0.281 em, no line gap), so the UI line boxes keep their sizes.
+- Rasterized to 2-bit glyph bitmaps at 8/10/12/15 pt (150 DPI) and DEFLATE
+  compressed by lib/EpdFont/scripts/fontconvert.py.
+
+Light digits subset (same release asset, same license):
+Face used: NotoSansSC-Light.otf from that archive
+  8299104 bytes, SHA-256 35cca31cea56b2720c096efaea2cfdffdf1b523bf5de0a80552d16edccfa9c70
+Use: none in the current build. Until 2026-11 it drew the digits-only display
+glyphs lib/EpdFont/builtinFonts/bobo_digits_{19,23,24,29}.h (DIGITS_STAT /
+DIGITS_DATE: 19 / 23 pt on the EINK-4, 24 / 29 pt on the Plus); they are
+BoBo 宋体 now. `scripts/generate_digit_fonts.py --face light` fetches the asset pinned in
+that script, checks the same hash, extracts the Light face and
+LICENSE into the gitignored tools/cache/noto-sans-sc/extracted/, and converts it.
+Local changes (Modified Version, named bobo_digits_*):
+- Subset to U+0020, 0-9, : . % / - + and U+00B7; default (tabular) figures.
+- The face's own hhea ascent/descent are kept (1.160 / -0.288 em, no line gap).
+- Rasterized to uncompressed 2-bit glyph bitmaps at 19/23/24/29 pt (150 DPI) by
+  lib/EpdFont/scripts/fontconvert.py --only-intervals.

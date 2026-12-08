@@ -1,0 +1,13 @@
+{
+  "name": "Cellular",
+  "version": "0.6.1",
+  "description": "NT26 4G module of the Metalio E-Ink 4: Ethernet frames and AT over UART (78/uart-eth-modem 0.6.1, 78/uart-uhci 0.2.2, espressif/iot_eth 0.1.0 as shipped in the vendor firmware), cut down for BoBoOS. Compiles to nothing on other boards.",
+  "license": "Apache-2.0",
+  "frameworks": "*",
+  "platforms": "espressif32",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "src",
+    "flags": ["-DIOT_ETH_VER_MAJOR=0", "-DIOT_ETH_VER_MINOR=1", "-DIOT_ETH_VER_PATCH=0"]
+  }
+}

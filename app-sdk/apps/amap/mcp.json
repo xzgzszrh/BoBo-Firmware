@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "prefix": "amap",
+  "requires": ["key"],
+  "remote": {
+    "url": "https://mcp.amap.com/mcp?key={{state.key|url}}"
+  }
+}

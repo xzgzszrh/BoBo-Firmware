@@ -1,0 +1,5 @@
+{
+  "id": "key-list", "name": "点选清单", "name_zh_hant": "點選清單", "name_en": "Checklist",
+  "version": "1.0.0", "api": 8, "runtime": "lua", "entry": "main.lua", "type": "light",
+  "category": "tools", "description": "点选完成事项；支持时也可用确定键。", "permissions": ["buttons"]
+}

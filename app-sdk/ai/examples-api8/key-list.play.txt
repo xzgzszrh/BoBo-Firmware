@@ -1,0 +1,10 @@
+# Without any loan both items remain selectable by touch.
+tap_id item 1
+tap_id item 2
+shot touch
+# First down selects item 1. Confirm is delivered only if borrowed.
+key down
+key confirm
+shot keys
+restart
+shot restored

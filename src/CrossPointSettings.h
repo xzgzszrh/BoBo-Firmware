@@ -1,0 +1,617 @@
+#pragma once
+
+#include <ArduinoJson.h>
+#include <Epub/ReaderRenderSpec.h>
+#include <I18nKeys.h>
+#include <PersistableStore.h>
+#include <SdPaths.h>
+
+#include <atomic>
+#include <cstdint>
+
+#include "util/HomeButtonInput.h"
+
+class CrossPointSettings : public PersistableStore<CrossPointSettings> {
+ private:
+  // Private constructor for singleton
+  CrossPointSettings() = default;
+
+  friend class PersistableStore<CrossPointSettings>;
+  // 恢复默认设置 copies a default-initialised instance (SettingsActivity.cpp).
+  friend struct SettingsDefaults;
+
+ public:
+  enum SLEEP_SCREEN_MODE {
+    DARK = 0,
+    LIGHT = 1,
+    CUSTOM = 2,
+    COVER = 3,
+    COVER_CUSTOM = 4,
+    BLANK = 5,
+    QUICK_RESUME = 6,
+    TRANSPARENT_CUSTOM = 7,
+    BOBO_WALLPAPER = 8,
+    // The 最近阅读 / Today page, drawn from its caches.
+    TODAY_PAGE = 9,
+    SLEEP_SCREEN_MODE_COUNT
+  };
+  enum SLEEP_SCREEN_COVER_MODE { FIT = 0, CROP = 1, SLEEP_SCREEN_COVER_MODE_COUNT };
+  enum SLEEP_SCREEN_COVER_FILTER {
+    NO_FILTER = 0,
+    BLACK_AND_WHITE = 1,
+    INVERTED_BLACK_AND_WHITE = 2,
+    SLEEP_SCREEN_COVER_FILTER_COUNT
+  };
+  enum STATUS_BAR_PROGRESS_BAR {
+    BOOK_PROGRESS = 0,
+    CHAPTER_PROGRESS = 1,
+    HIDE_PROGRESS = 2,
+    STATUS_BAR_PROGRESS_BAR_COUNT
+  };
+  enum STATUS_BAR_PROGRESS_BAR_THICKNESS {
+    PROGRESS_BAR_THIN = 0,
+    PROGRESS_BAR_NORMAL = 1,
+    PROGRESS_BAR_THICK = 2,
+    STATUS_BAR_PROGRESS_BAR_THICKNESS_COUNT
+  };
+  enum STATUS_BAR_TITLE { BOOK_TITLE = 0, CHAPTER_TITLE = 1, HIDE_TITLE = 2, STATUS_BAR_TITLE_COUNT };
+
+  enum STATUS_BAR_CLOCK_MODE {
+    STATUS_BAR_CLOCK_HIDE = 0,
+    STATUS_BAR_CLOCK_RIGHT = 1,
+    STATUS_BAR_CLOCK_LEFT = 2,
+    STATUS_BAR_CLOCK_MODE_COUNT
+  };
+
+  // Auto follows the timezone's baked DST rule; On/Off override it — the
+  // escape hatch for a zone whose law changed before the firmware caught up.
+  enum CLOCK_DST_MODE { CLOCK_DST_AUTO = 0, CLOCK_DST_ON = 1, CLOCK_DST_OFF = 2, CLOCK_DST_MODE_COUNT };
+
+  enum ORIENTATION {
+    PORTRAIT = 0,       // 480x800 logical coordinates (current default)
+    LANDSCAPE_CW = 1,   // 800x480 logical coordinates, rotated 180° (swap top/bottom)
+    INVERTED = 2,       // 480x800 logical coordinates, inverted
+    LANDSCAPE_CCW = 3,  // 800x480 logical coordinates, native panel orientation
+    ORIENTATION_COUNT
+  };
+
+  // Front button layout options (legacy)
+  // Default: Back, Confirm, Left, Right
+  // Swapped: Left, Right, Back, Confirm
+  enum FRONT_BUTTON_LAYOUT {
+    BACK_CONFIRM_LEFT_RIGHT = 0,
+    LEFT_RIGHT_BACK_CONFIRM = 1,
+    LEFT_BACK_CONFIRM_RIGHT = 2,
+    BACK_CONFIRM_RIGHT_LEFT = 3,
+    FRONT_BUTTON_LAYOUT_COUNT
+  };
+
+  // Front button hardware identifiers (for remapping)
+  enum FRONT_BUTTON_HARDWARE {
+    FRONT_HW_BACK = 0,
+    FRONT_HW_CONFIRM = 1,
+    FRONT_HW_LEFT = 2,
+    FRONT_HW_RIGHT = 3,
+    FRONT_BUTTON_HARDWARE_COUNT
+  };
+
+  // Side button layout options
+  // Default: Up = Previous, Down = Next. NEXT_NEXT / PREV_PREV assign both
+  // buttons to the same direction for one-handed reading.
+  enum SIDE_BUTTON_LAYOUT {
+    PREV_NEXT = 0,
+    NEXT_PREV = 1,
+    SIDE_BUTTONS_DISABLED = 2,
+    NEXT_NEXT = 3,
+    PREV_PREV = 4,
+    SIDE_BUTTON_LAYOUT_COUNT
+  };
+
+  // Reader font size is a point size, not an enum slot — see fontPointSize.
+  // Legacy 1.4-and-earlier files stored a 0..3 SMALL/MEDIUM/LARGE/EXTRA_LARGE
+  // slot; fromJson() folds that range up (see LEGACY_FONT_SIZE_MAX).
+  static constexpr uint8_t LEGACY_FONT_SIZE_MAX = 3;
+  // Sized for the ~297 PPI panel; the built-in vector family ships every size
+  // from 8 pt up, so the default never snaps there.
+  static constexpr uint8_t DEFAULT_FONT_POINT_SIZE = 18;
+  enum LINE_COMPRESSION { TIGHT = 0, NORMAL = 1, WIDE = 2, EXTRA_WIDE = 3, LINE_COMPRESSION_COUNT };
+  enum PARAGRAPH_ALIGNMENT {
+    JUSTIFIED = 0,
+    LEFT_ALIGN = 1,
+    CENTER_ALIGN = 2,
+    RIGHT_ALIGN = 3,
+    BOOK_STYLE = 4,
+    PARAGRAPH_ALIGNMENT_COUNT
+  };
+
+  // Auto-sleep timeout options (in minutes)
+  enum SLEEP_TIMEOUT {
+    SLEEP_1_MIN = 0,
+    SLEEP_5_MIN = 1,
+    SLEEP_10_MIN = 2,
+    SLEEP_15_MIN = 3,
+    SLEEP_30_MIN = 4,
+    SLEEP_TIMEOUT_COUNT
+  };
+
+  // E-ink refresh frequency (pages between full refreshes).
+  enum REFRESH_FREQUENCY {
+    REFRESH_1 = 0,
+    REFRESH_5 = 1,
+    REFRESH_10 = 2,
+    REFRESH_15 = 3,
+    REFRESH_30 = 4,
+    REFRESH_NEVER = 5,
+    REFRESH_FREQUENCY_COUNT
+  };
+
+  // Short power button press actions. PWR_CONFIRM is only offered on touch
+  // boards (see SettingsList.h).
+  enum SHORT_PWRBTN {
+    IGNORE = 0,
+    SLEEP = 1,
+    PAGE_TURN = 2,
+    FORCE_REFRESH = 3,
+    FOOTNOTES = 4,
+    PWR_CONFIRM = 5,
+    SHORT_PWRBTN_COUNT
+  };
+
+  // Long-press Confirm action while reading. Persisted by value under
+  // "longPressAction": append new actions at the end.
+  enum LONG_PRESS_MENU_FUNCTION {
+    LP_MENU_DISABLED = 0,
+    LP_MENU_BOOKMARK = 1,
+    LP_MENU_READER_MENU = 2,
+    LONG_PRESS_MENU_FUNCTION_COUNT
+  };
+
+  // Hide battery percentage
+  enum HIDE_BATTERY_PERCENTAGE { HIDE_NEVER = 0, HIDE_READER = 1, HIDE_ALWAYS = 2, HIDE_BATTERY_PERCENTAGE_COUNT };
+
+  // Page turn button long press behavior
+  enum LONG_PRESS_BUTTON_BEHAVIOR {
+    OFF = 0,
+    CHAPTER_SKIP = 1,
+    ORIENTATION_CHANGE = 2,
+    LONG_PRESS_BUTTON_BEHAVIOR_COUNT
+  };
+
+  // Image rendering in EPUB reader
+  enum IMAGE_RENDERING { IMAGES_DISPLAY = 0, IMAGES_PLACEHOLDER = 1, IMAGES_SUPPRESS = 2, IMAGE_RENDERING_COUNT };
+
+  enum TILT_PAGE_TURN { TILT_OFF = 0, TILT_NORMAL = 1, TILT_NVERTED = 2, TILT_PAGE_TURN_COUNT };
+  enum VIBRATION { VIBRATION_TOUCH = 0, VIBRATION_TOUCH_PAGE = 1, VIBRATION_OFF = 2 };
+  uint8_t vibration = VIBRATION_TOUCH;
+  enum HAPTIC_INTENSITY { HAPTIC_LOW = 0, HAPTIC_MEDIUM = 1, HAPTIC_HIGH = 2 };
+  uint8_t hapticIntensity = HAPTIC_HIGH;
+
+  enum WEREAD_NETWORK_MODE {
+    WEREAD_NETWORK_OFFLINE = 0,
+    WEREAD_NETWORK_ONLINE = 1,
+    WEREAD_NETWORK_MODE_COUNT = 2,
+    // Backwards compatibility aliases
+    WEREAD_NETWORK_SAVER = WEREAD_NETWORK_OFFLINE,
+    WEREAD_NETWORK_SMART = WEREAD_NETWORK_OFFLINE
+  };
+
+  enum WEREAD_SYNC_SCOPE { WEREAD_SYNC_SCOPE_INTRO_COVER = 0, WEREAD_SYNC_SCOPE_ALL = 1, WEREAD_SYNC_SCOPE_COUNT = 2 };
+
+  // WeRead settings
+  // Reading positions sync on their own: book open, chapter change, leaving the
+  // reader, lock (no timer). 0: only from 阅读同步状态. 2.3 and older kept an
+  // interval instead ("wereadSyncInterval", 4 = off), read once at load.
+  uint8_t wereadAutoSync = 1;
+  // Local consent only; not exposed through the generic settings registry.
+  std::atomic<bool> wereadReadingTimeSync{false};
+  uint8_t wereadNetworkMode = WEREAD_NETWORK_ONLINE;
+  uint8_t netTransport = 0;  // what carries the network when online: 0 Wi-Fi, 1 4G (network/Cellular)
+  // The SIM card 4G uses (network/Cellular): 自动 takes the card in the tray when there is one,
+  // else the built-in card.
+  enum CELL_SIM { CELL_SIM_AUTO = 0, CELL_SIM_TRAY = 1, CELL_SIM_BUILTIN = 2, CELL_SIM_COUNT };
+  uint8_t cellSimSlot = CELL_SIM_AUTO;
+  // 设置 › 网络 › Wi-Fi 保持连接: how long Wi-Fi stays joined after a user last needed it
+  // (NetworkStartup's linger), or 一直连接: joined while the screen is on (main loop's lease).
+  enum WIFI_KEEP {
+    WIFI_KEEP_30S = 0,
+    WIFI_KEEP_2MIN,
+    WIFI_KEEP_5MIN,
+    WIFI_KEEP_15MIN,
+    WIFI_KEEP_ALWAYS,
+    WIFI_KEEP_COUNT
+  };
+  uint8_t wifiKeep = WIFI_KEEP_30S;
+  // 设置 › 网络 › 阅读时保持连接: with 一直连接, the main loop's lease stays held in the reader too
+  // (off: the reader lets it go, as before - opening a book wants the internal RAM the driver holds).
+  uint8_t wifiKeepReading = 0;
+  // 设置 › 网络 › 连接时省电: the station's power save while joined and idle (a transfer always runs
+  // without it, NetworkStartup::Transfer). 自动 = the board's choice (S3 modem sleep; the S31 and SiFli none:
+  // the S31's AP dropped it for missed ACKs, reason 34; SiFli's module is polled over SDIO).
+  //   OFF   no power save: the steadiest link, the radio always listening (most current)
+  //   DTIM  modem sleep: the radio wakes for every DTIM beacon (WIFI_PS_MIN_MODEM; SiFli: AIC clock gating)
+  //   MAX   deepest modem sleep: wakes every listen interval (WIFI_PS_MAX_MODEM): least current, slowest replies
+  enum WIFI_SAVE { WIFI_SAVE_AUTO = 0, WIFI_SAVE_OFF, WIFI_SAVE_DTIM, WIFI_SAVE_MAX, WIFI_SAVE_COUNT };
+  uint8_t wifiSave = WIFI_SAVE_AUTO;
+  // 设置 › 系统 › 超省电模式 (power/PowerSaver.h): everything gives way to reading time - Wi-Fi and
+  // Bluetooth off, no background network, the deepest sleep the platform allows between page turns. The
+  // front light is never touched.
+  uint8_t powerSaver = 0;
+  uint8_t wereadSyncScope = WEREAD_SYNC_SCOPE_ALL;
+  // 2.3 and older kept the WeRead Skill API Key here. It lives in BoBo Cloud
+  // now: a key found here waits until the user moves it there or deletes it
+  // (WeReadSkillCloudActivity); nothing else reads it. wereadKeyMove: 1 once
+  // the user chose 迁移到云端 (retried when bound and online).
+  char wereadLegacyKey[64]{};
+  uint8_t wereadKeyMove = 0;
+  // BoBo Cloud answered a move without taking the key (503, 429): no background
+  // retry before this time (epoch seconds; restarts keep it).
+  uint32_t wereadKeyRetryAt = 0;
+  // AI voice chat: voice::Route (0 off, 1 Xiaozhi, 2 a BoBo AI service through
+  // the gateway). Provider keys other than Xiaozhi's live on the BoBo server.
+  uint8_t aiVoiceRoute = 0;
+  // The BoBo AI service of route 2 (the gateway's ?provider=; empty = stepfun),
+  // its name for the settings and the voice sheet, and what it supports
+  // (voice::kCap* bits, cached when it was picked; the default is StepFun's).
+  char aiService[24]{};
+  char aiServiceName[32]{};
+  uint8_t aiServiceCaps = 7;
+  // voice::BargeIn: 0 key only (half duplex), 1 voice barge-in.
+  uint8_t aiBargeIn = 1;
+  // The service's own web_search tool (live answers, news, weather...).
+  uint8_t aiWebSearch = 1;
+  // Voice id of the service (session.update voice); empty = its default.
+  // The name is what the settings row shows.
+  char aiVoice[32]{};
+  char aiVoiceName[32]{};
+  bool boboSetupComplete = false;
+  // System update: pop up a "new version" prompt when the background BoBo
+  // Cloud check-in reports one (never while reading).
+  uint8_t autoCheckUpdates = 1;
+  // 设置 › 按键与手势 › 惯用手: the side the thumb-arc quick menu opens on with Up+Down (0 右手, 1 左手; the arc
+  // swipe's own direction decides for swipes). Here, not at the end: it fills the padding
+  // before skippedUpdateBuild, so SETTINGS keeps its size (static internal RAM +0 B; settings.json is keyed).
+  uint8_t arcMenuHand = 0;
+  // Build the user chose "Skip this version" for; 0 = none. Persisted manually
+  // (uint32_t does not fit the generic uint8_t settings loop).
+  uint32_t skippedUpdateBuild = 0;
+
+  enum TOUCH_READER_CONTROLS { TOUCH_READER_OFF = 0, TOUCH_READER_ON = 1, TOUCH_READER_CONTROLS_COUNT };
+
+  // Per-direction reader page-turn gestures. INVERTED_TAP is tap-only; either
+  // direction set to it swaps both directions' shared tap zones (see
+  // ReaderUtils::detectTouchPageTurn).
+  enum PAGE_TURN_GESTURE {
+    TAP_AND_SWIPE = 0,
+    TAP_ONLY = 1,
+    SWIPE_ONLY = 2,
+    INVERTED_TAP = 3,
+    PAGE_TURN_GESTURE_DISABLED = 4,
+    PAGE_TURN_GESTURE_COUNT
+  };
+
+  // How the reader menu opens on touch boards. Persisted under the legacy
+  // "tapForReaderMenu" key: 0/1 keep their old Off/Tap meaning.
+  enum SHOW_READER_MENU { READER_MENU_OFF = 0, READER_MENU_TAP = 1, READER_MENU_SWIPE_UP = 2, SHOW_READER_MENU_COUNT };
+
+  enum QUICK_RESUME_SLEEP_SCREEN {
+    QUICK_RESUME_NEVER = 0,
+    QUICK_RESUME_AFTER_TIMEOUT = 1,
+    QUICK_RESUME_SLEEP_SCREEN_COUNT
+  };
+
+  // Sleep screen settings
+  uint8_t sleepScreen = TODAY_PAGE;
+  // Night mode: inverted output polarity, applied to every activity per
+  // render by ActivityManager. The sleep screen opts out itself.
+  uint8_t screenInverted = 0;
+  // 4.7" 黑色深度 (util/PanelBlackDepth.h, util/BlackDepthLevels.h): level 0..4 = VCOM -1.2..-1.6 V
+  // in 0.1 V steps, 0 default. Persisted as "panelBlackDepthLevel"; 2.5's 0..2 preset migrates.
+  uint8_t panelBlackDepth = 0;
+  // Sleep screen cover mode settings
+  uint8_t sleepScreenCoverMode = FIT;
+  // Sleep screen cover filter
+  uint8_t sleepScreenCoverFilter = NO_FILTER;
+  // Status bar settings
+  uint8_t statusBarChapterPageCount = 1;
+  uint8_t statusBarBookProgressPercentage = 1;
+  uint8_t statusBarProgressBar = HIDE_PROGRESS;
+  uint8_t statusBarProgressBarThickness = PROGRESS_BAR_NORMAL;
+  uint8_t statusBarTitle = CHAPTER_TITLE;
+  uint8_t statusBarBattery = 1;
+  // Clock display in status bar (any board whose RTC probe succeeds)
+  uint8_t statusBarClock = STATUS_BAR_CLOCK_HIDE;
+  // LEGACY, kept for migration only: quarter-hour UTC offset biased by 48
+  // (48 = UTC+0). Superseded by clockTimezone; read once by
+  // timezones::activeIndex() when clockTimezone is unset.
+  uint8_t clockUtcOffsetQ = 48;
+  // Clock display format: 0 = 24-hour, 1 = 12-hour
+  uint8_t clockFormat = 0;
+  // Index into the timezone table (src/util/Timezones.cpp, append-only).
+  // 255 = never chosen; falls back to the legacy UTC offset, then UTC.
+  uint8_t clockTimezone = 255;
+  // 1 once the 时区 picker has set clockTimezone (2.5.0 on). Older firmware never wrote it, so a
+  // stored UTC without it counts as never chosen (timezones::activeIndex()); other zones stay.
+  uint8_t clockTimezoneChosen = 0;
+  // CLOCK_DST_MODE: follow the zone's DST rule, or force it on/off.
+  uint8_t clockDst = CLOCK_DST_AUTO;
+  // Show the clock in the top-right header next to the battery indicator.
+  uint8_t clockShowInHeader = 1;
+  // Set once an NTP sync succeeds. Used to skip re-syncing on every WiFi connect.
+  // Resetting to 0 (e.g. via the web UI) forces a re-sync on next WiFi connect.
+  uint8_t clockHasBeenSynced = 0;
+  // Text rendering settings
+  // LEGACY 段落额外间距 switch: read once to migrate into paragraphSpacingLevel, written as level != 0.
+  uint8_t extraParagraphSpacing = 1;
+  uint8_t paragraphIndentSpaces = 2;
+  static constexpr uint8_t WORD_SPACING_MIN = 50;
+  static constexpr uint8_t WORD_SPACING_MAX = 200;
+  static constexpr uint8_t WORD_SPACING_STEP = 25;
+  uint8_t wordSpacing = 100;                              // percent of the font's space advance
+  static constexpr uint8_t CHARACTER_SPACING_OFFSET = 2;  // stored 0..4 maps to -2..+2 px
+  uint8_t characterSpacing = CHARACTER_SPACING_OFFSET;
+  int8_t getCharacterSpacing() const { return static_cast<int8_t>(characterSpacing - CHARACTER_SPACING_OFFSET); }
+  uint8_t textAntiAliasing = 1;
+  // 设置 › 显示 › 系统界面抗锯齿: ordinary screens' text in grey levels too (components/SystemTextAa.h); boards whose
+  // panel shows 16 levels in one refresh only (HalDisplay::supportsInk4). Off by default.
+  uint8_t systemTextAa = 0;
+  // 设置 › 显示 › 弹窗背景毛玻璃: the reader's 目录 / 更多 cards over a frosted page (components/Frost.h). Off on
+  // BoBoLite boards (no PSRAM for its scratch, slow full refreshes).
+#if defined(BOBO_LITE) && BOBO_LITE
+  uint8_t frostedPopups = 0;
+#else
+  uint8_t frostedPopups = 1;
+#endif
+  // 设置 — 显示 — 控制中心立体按钮: the control center's controls raised over soft shadows (ControlCenterUi), else
+  // outlined and flat.
+  uint8_t controlCenter3d = 1;
+  // 设置 — 显示 — 控制中心背景毛玻璃: the page left showing under the control center's sheet frosted (PSRAM).
+#if defined(BOBO_LITE) && BOBO_LITE
+  uint8_t controlCenterFrost = 0;
+#else
+  uint8_t controlCenterFrost = 1;
+#endif
+  // 设置 — 显示 — 系统动画: sheets slide in and out as fast black/white animation where the panel can
+  // (components/DisplayAnim.h; SiFli).
+  uint8_t systemAnimations = 1;
+  // Short power button click behaviour
+  uint8_t shortPwrBtn = IGNORE;
+  uint8_t homeButtonTapAction = static_cast<uint8_t>(HomeButtonAction::Home);
+  uint8_t homeButtonDoubleTapAction = static_cast<uint8_t>(HomeButtonAction::ToggleFrontlight);
+  uint8_t homeButtonLongPressAction = static_cast<uint8_t>(HomeButtonAction::ReaderMenu);
+  // EPUB reading orientation settings
+  // 0 = portrait (default), 1 = landscape clockwise, 2 = inverted, 3 = landscape counter-clockwise
+  uint8_t orientation = PORTRAIT;
+  // Button layouts (front layout retained for migration only)
+  uint8_t frontButtonLayout = BACK_CONFIRM_LEFT_RIGHT;
+  uint8_t sideButtonLayout = PREV_NEXT;
+  // Separate key: never reinterpret the persisted reader layout or its disabled value.
+  enum : uint8_t { PLAYBACK_KEYS_PAGE = 0, PLAYBACK_KEYS_VOLUME = 1 };
+  uint8_t backgroundPlaybackKeys = PLAYBACK_KEYS_PAGE;
+  uint8_t frontButtonFollowOrientation = 0;
+  // Front button remap (logical -> hardware)
+  // Used by MappedInputManager to translate logical buttons into physical front buttons.
+  uint8_t frontButtonBack = FRONT_HW_BACK;
+  uint8_t frontButtonConfirm = FRONT_HW_CONFIRM;
+  uint8_t frontButtonLeft = FRONT_HW_LEFT;
+  uint8_t frontButtonRight = FRONT_HW_RIGHT;
+  // Reader font settings (the family is sdFontFamilyName below)
+  // Point size of the reader font. Only sizes the active family actually ships
+  // are offered; the font system renders the nearest one it has without rewriting this
+  // (a .cpfont family's discrete sizes, the vector range), so switching back keeps the choice.
+  uint8_t fontPointSize = DEFAULT_FONT_POINT_SIZE;
+  uint8_t lineSpacing = NORMAL;
+  uint8_t paragraphAlignment = JUSTIFIED;
+  // Auto-sleep timeout setting (default 10 minutes). Legacy sleepTimeout enum values are migration-only.
+  uint8_t sleepTimeoutMinutes = 10;
+  // E-ink refresh frequency (default 15 pages)
+  uint8_t refreshFrequency = REFRESH_15;
+  // Ripple sweep on reader page turns (0 off, 1 ripple).
+  uint8_t pageTurnAnimation = 1;
+  // Plus only: page turns take the short 8-frame DU (about half the time,
+  // lighter blacks, more residue) with a whole-glass GC16 every few pages.
+  uint8_t fastPageTurn = 0;
+
+  // Reader screen margin in pixels, added inside the bezel inset. Steps are
+  // sized for the ~297 PPI panel; loading clamps stored values into the range.
+  static constexpr uint8_t SCREEN_MARGIN_MIN = 6;
+  static constexpr uint8_t SCREEN_MARGIN_MAX = 48;
+  static constexpr uint8_t SCREEN_MARGIN_STEP = 6;
+  uint8_t screenMargin = SCREEN_MARGIN_MIN;
+  // Hide battery percentage
+  uint8_t hideBatteryPercentage = HIDE_NEVER;
+  // Long-press page turn button behavior
+  uint8_t longPressButtonBehavior = OFF;
+  // Long-press Confirm function in EPUB reader (cycles through LONG_PRESS_MENU_FUNCTION values).
+  // Defaults to Disabled so shortcut-based bookmark toggling remains opt-in.
+  uint8_t longPressMenuFunction = LP_MENU_DISABLED;
+  // Use book's embedded CSS styles for EPUB rendering (1 = enabled, 0 = disabled)
+  uint8_t embeddedStyle = 1;
+  // Focus Reading - emphasizes the first part of words with bold
+  uint8_t focusReadingEnabled = 0;
+  // Reader font family: the one built into the firmware (HalBuiltinFont::FAMILY),
+  // or a family downloaded to the SD card from the cloud font library.
+  static constexpr const char* DEFAULT_SD_FONT_FAMILY = "BoBo 宋体 基础版";
+  // 64 bytes: ~21 hanzi of a Chinese family name. Saved as a JSON string.
+  char sdFontFamilyName[64] = "BoBo 宋体 基础版";
+  bool boboDefaultFontApplied = false;
+  // Optional 西文 font: a vector family that draws Latin/Greek/Cyrillic/digits
+  // while sdFontFamilyName keeps CJK ("" = the reader font draws everything).
+  char latinFontFamilyName[64] = "";
+  // Image rendering mode in EPUB reader
+  uint8_t imageRendering = IMAGES_DISPLAY;
+  // Tilt-based page turning (X3 only — requires QMI8658 IMU)
+  uint8_t tiltPageTurn = TILT_OFF;
+  // (2.5.5: the reader toolbar is always the contrasting style; the former
+  // 阅读工具条样式 key "readerToolbarStyle" in older files is ignored.)
+  // Master reader-touch toggle on boards with a touch controller.
+  uint8_t touchReaderControls = TOUCH_READER_ON;
+  // Which gestures turn the page in each direction (PAGE_TURN_GESTURE).
+  uint8_t pageTurnGesture = SWIPE_ONLY;
+  uint8_t previousPageGesture = SWIPE_ONLY;
+  // Reader menu open gesture (SHOW_READER_MENU: off / center tap / bottom-edge
+  // up-swipe). Only surfaced on home-key boards, where Home is the capacitive
+  // key and the bottom edge is free; elsewhere it stays at the Tap default.
+  uint8_t showReaderMenu = READER_MENU_TAP;
+  // Frontlight quick-panel state. Category-less SettingsList entries persist
+  // these without adding them to the regular Settings screen.
+  uint8_t frontlightBrightness = 60;
+  uint8_t frontlightWarmth = 50;  // 0 = cool .. 100 = warm
+  uint8_t frontlightOn = 0;
+  // Restore the saved on/off state after a normal boot or wake. Brightness and
+  // warmth are always remembered even when this is disabled.
+  uint8_t frontlightRestoreOnWake = 1;
+  // Speaker volume (0..100) for voice chat. The side keys during a chat, the
+  // control center bar and the assistant's set_volume tool all set it.
+  uint8_t speakerVolume = 70;
+  // Bluetooth headsets (audio/BluetoothAudio.h, Settings › 声音与蓝牙): connect
+  // the last headset again after boot and after a chat that had to use the
+  // device speaker; voice chat through a connected headset's mic (SCO).
+  uint8_t btAutoConnect = 1;
+  uint8_t btAiHeadsetMic = 1;
+  // The volume while a headset is the output (speakerVolume is the speaker's).
+  uint8_t headsetVolume = 50;
+  // Language setting (Language enum index, default ZH_CN)
+  uint8_t language = static_cast<uint8_t>(Language::ZH_CN);
+  // Quick Resume: keep current content visible with moon icon instead of showing a static sleep screen.
+  uint8_t quickResumeSleepScreen = QUICK_RESUME_NEVER;
+  // What the Today page's focus slot shows (planner/TodayFocus.h); its long-press
+  // picker saves it. Persisted by value: append only. New devices and factory
+  // resets start on 正在读 (2.5.5); a saved choice is kept.
+  enum TODAY_FOCUS {
+    TODAY_FOCUS_AUTO = 0,
+    TODAY_FOCUS_READING = 1,
+    TODAY_FOCUS_TASK = 2,
+    TODAY_FOCUS_BRIEF = 3,
+    TODAY_FOCUS_COUNT
+  };
+  uint8_t todayFocus = TODAY_FOCUS_READING;
+  // What the Today page shows under the focus slot (its long-press picker saves
+  // it). Persisted by value: append only. Default 最近在读的书 (2.5.5), like the
+  // focus slot; a saved choice is kept.
+  enum TODAY_LOWER {
+    TODAY_LOWER_SCHEDULE = 0,
+    TODAY_LOWER_APPS = 1,
+    TODAY_LOWER_READING = 2,
+    TODAY_LOWER_POMODORO = 3,
+    TODAY_LOWER_COUNT
+  };
+  uint8_t todayLower = TODAY_LOWER_READING;
+  // BoBo阅读 (SettingPage::BoBoRead: its 设置 tab and the web page). Persisted by value: append only.
+  enum BOBOREAD_SORT {
+    BOBOREAD_SORT_RECENT = 0,
+    BOBOREAD_SORT_TITLE = 1,
+    BOBOREAD_SORT_AUTHOR = 2,
+    BOBOREAD_SORT_ADDED = 3,
+    BOBOREAD_SORT_COUNT
+  };
+  uint8_t boboReadScope = 0;  // 0 the whole card, 1 boboReadFolder
+  // Library root when boboReadScope is 1 (an absolute folder path, no trailing '/').
+  char boboReadFolder[128] = "";
+  uint8_t boboReadAutoScan = 1;    // walk the card the first time the app opens after boot
+  uint8_t boboReadShowHidden = 0;  // 浏览 lists dot files (never /.bobo)
+  uint8_t boboReadSort = BOBOREAD_SORT_RECENT;
+  // 0 covers, 1 list. 2.5.5 Books layout: the cover grid is the default 书库 again, saved under the new key
+  // "boboReadLayout3" so a card that saved the 2.6 list default ("boboReadLayout") opens on covers once.
+  uint8_t boboReadView = 0;
+  // 设置 › 系统 › 开发者模式: lets the USB dev protocol (src/debug/DevProtocol.h)
+  // write files and install or remove apps. Off by default; set on the device only.
+  uint8_t developerMode = 0;
+  // 段间距 (reader 字体 panel, 设置 › 阅读): extra space between paragraphs in quarter lines, 0..4
+  // (ReaderRenderSpec::PARAGRAPH_SPACING_MAX). Persisted by value as "paragraphSpacingLevel"; a file
+  // without it takes the old 段落额外间距 switch (extraParagraphSpacing above: on = 2, half a line;
+  // off = 0), which is still written for older firmware.
+  uint8_t paragraphSpacingLevel = 2;
+  // 文字下划线 (reader 字体 panel, 设置 › 阅读 › 样式): a thin rule under every line of body text, like ruled
+  // paper. Drawn when a page is drawn (PageLine::ruledLines), so the laid-out pages stay valid.
+  uint8_t textRuledLines = 0;
+  // 使用出版方字体 (reader 字体 panel, 设置 › 阅读 › 样式): an EPUB's own embedded body font as the
+  // reader face, the selected family behind it (SdCardFontSystem::openBook). Off by default.
+  uint8_t publisherFonts = 0;
+  // BoBo阅读 2.5.5 (the Books layout): 主页's 阅读目标, minutes a day (boboread::goal::kMinuteOptions) and
+  // books a year (今年读过的图书's slots).
+  uint8_t readingGoalMinutes = 10;
+  uint8_t yearlyBookGoal = 3;
+  // 书库's 新 tag: books the library index first saw at or after this firstSeen (lo | hi << 8) and never
+  // opened. 0xFFFF until BoBo阅读 first sees an index: then the books already there are not new.
+  uint8_t boboReadNewLo = 0xFF;
+  uint8_t boboReadNewHi = 0xFF;
+  // Reader 2.5.5 (主题与设置, src/activities/reader/ReaderThemes.h): the theme last picked (0 原始 .. 5 安静),
+  // whether 自定义主题 changed it since (还原主题 clears it), 粗体文本 (text struck twice, the layout as it was)
+  // and 安静's hidden page footer.
+  uint8_t readerTheme = 0;
+  uint8_t readerThemeEdited = 0;
+  uint8_t readerBoldText = 0;
+  uint8_t readerFocusChrome = 0;
+
+  static constexpr uint8_t MIN_SLEEP_TIMEOUT_MINUTES = 1;
+  static constexpr uint8_t SLEEP_TIMEOUT_NEVER_MINUTES = 31;
+  static constexpr uint8_t MAX_SLEEP_TIMEOUT_MINUTES = SLEEP_TIMEOUT_NEVER_MINUTES;
+
+  // Callback to resolve SD card font IDs. Set by SdCardFontSystem::begin().
+  // Returns font ID or 0 if not found.
+  using SdFontIdResolver = int (*)(void* ctx, const char* familyName, uint8_t fontSize);
+  SdFontIdResolver sdFontIdResolver = nullptr;
+  void* sdFontResolverCtx = nullptr;
+
+  uint16_t getPowerButtonDuration() const {
+    return (shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP) ? 10 : 400;
+  }
+  int getReaderFontId() const;
+
+  // Fall back to the built-in family (the selected one was deleted or failed
+  // to load), the point size snapped into the sizes it ships; both fields are
+  // persisted in one write. False when the built-in family was already selected.
+  bool resetReaderFont();
+
+  // Resolved status-bar composition. Consumers read the spec; only settings
+  // editors read the raw fields.
+  //
+  // Deliberately NOT built under storeMutex: every field it reads is a single
+  // byte, so a concurrent settings write can never produce a corrupt value —
+  // only a snapshot mixing pre- and post-change fields. That costs at most one
+  // e-ink frame drawn with a mixed status bar, which self-corrects on the next
+  // refresh. Locking here would instead put a mutex on the render path and
+  // stall it behind the SD write inside saveToFile(). Don't add one back.
+  struct StatusBarSpec {
+    bool showChapterPageCount = false;
+    bool showBookProgressPercent = false;
+    uint8_t titleMode = HIDE_TITLE;  // STATUS_BAR_TITLE
+    bool showBattery = false;
+    bool showBatteryPercent = false;
+    uint8_t clockMode = STATUS_BAR_CLOCK_HIDE;  // STATUS_BAR_CLOCK_MODE
+    bool clock12h = false;
+    uint8_t progressBarMode = HIDE_PROGRESS;  // STATUS_BAR_PROGRESS_BAR
+    uint8_t progressBarHeightPx = 0;          // (thickness+1)*2; 0 when the bar is hidden
+
+    bool showsProgressBar() const { return progressBarMode != HIDE_PROGRESS; }
+    bool showsTitle() const { return titleMode != HIDE_TITLE; }
+    bool showsClock() const { return clockMode != STATUS_BAR_CLOCK_HIDE; }
+    // Visibility of the text lane. Clock hardware presence is the caller's
+    // concern: pass halClock.isAvailable(), or true for layout reservation.
+    bool textLaneVisible(bool clockAvailable) const {
+      return showChapterPageCount || showBookProgressPercent || showsTitle() || showBattery ||
+             (showsClock() && clockAvailable);
+    }
+  };
+  StatusBarSpec statusBarSpec() const;
+
+  // Resolved text-rendering configuration for the Epub layout engine. The
+  // viewport is renderer/orientation-derived, so the caller supplies it —
+  // passing it in keeps a spec from ever existing in a half-filled state.
+  // Unlocked for the same reason as statusBarSpec(); see the note above.
+  ReaderRenderSpec readerRenderSpec(uint16_t viewportWidth, uint16_t viewportHeight) const;
+
+  static const char* getFilePath() { return sdpaths::kSettingsFile; }
+  void toJson(JsonDocument& doc) const;
+  bool fromJson(JsonVariantConst doc);
+
+  static void validateFrontButtonMapping(CrossPointSettings& settings);
+  static uint8_t sleepTimeoutEnumToMinutes(uint8_t legacyValue);
+
+  float getReaderLineCompression() const;
+  unsigned long getSleepTimeoutMs() const;
+  int getRefreshFrequency() const;
+};
+
+// Helper macro to access settings
+#define SETTINGS CrossPointSettings::getInstance()

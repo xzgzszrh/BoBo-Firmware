@@ -1,0 +1,11 @@
+{
+  "name": "bobo-hal",
+  "version": "0.1.0",
+  "description": "BoBoOS hardware abstraction layer (bobo::os, bobo::mem, bobo::log, bobo::time, bobo::display, bobo::storage, bobo::storage::kv, bobo::input). Interface headers live in include/bobo; the ESP32 backend in esp32/bobo_backend/*.h is header-only (every wrapper an always-inline forwarder) and the library has no sources, so it adds nothing to the link.",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "includeDir": "include",
+    "srcDir": "esp32"
+  }
+}

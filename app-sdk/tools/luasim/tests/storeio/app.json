@@ -1,0 +1,1 @@
+{"id": "lua-storeio", "name": "存档读错", "name_en": "Store I/O", "version": "0.1.0", "api": 7, "runtime": "lua", "entry": "main.lua", "type": "light"}

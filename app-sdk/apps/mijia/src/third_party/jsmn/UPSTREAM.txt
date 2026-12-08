@@ -1,0 +1,28 @@
+jsmn 1.1.0 - MIT
+Repository: https://github.com/zserge/jsmn
+Tag: v1.1.0
+Commit: fdcef3ebf886fa210d14956d3c068a653e76a24e
+Retrieved/reviewed with WebFetch, 2026-10-17.
+
+Original files:
+https://raw.githubusercontent.com/zserge/jsmn/v1.1.0/jsmn.h
+  Git blob: b95368a2061ed52e817f8dbd885d3a1f477efccc (12023 bytes)
+https://raw.githubusercontent.com/zserge/jsmn/v1.1.0/LICENSE
+  Git blob: c84fb2e973dd885ea5fd426aedf6e5a1849feeaa (1061 bytes)
+
+Local changes (copyright/license unchanged):
+- Enable JSMN_PARENT_LINKS in the vendor header so every translation unit sees
+  the same jsmntok_t ABI and sibling traversal does not scan prior tokens.
+- Emit implementation only when JSMN_IMPLEMENTATION is defined. The added
+  jsmn.c defines it; ordinary includes of the shared json.h stay declarations.
+- With parent links, start container-closing search at parser->toksuper, guarding
+  its negative sentinel, rather than repeatedly walking from the deepest leaf.
+  This makes deeply nested closes linear instead of quadratic.
+- No JSMN_STRICT define: upstream strict mode rejects root primitives at EOF.
+  The application wrapper json.c validates the complete RFC 8259 grammar,
+  canonical UTF-8 and paired Unicode surrogates BEFORE tokenization, then
+  allocates the exact token count. Use mj_json_parse, not bare jsmn_parse, on
+  untrusted HTTP data.
+
+The test tool reverses these exact patches and checks original Git blob hashes.
+LICENSE is retained verbatim; the complete upstream implementation is present.

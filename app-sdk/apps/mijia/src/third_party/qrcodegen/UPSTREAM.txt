@@ -1,0 +1,29 @@
+Project Nayuki QR Code generator library, C, version 1.8.0 - MIT
+Repository: https://github.com/nayuki/QR-Code-generator
+Project: https://www.nayuki.io/page/qr-code-generator-library
+Tag: v1.8.0
+Annotated tag object: 7ad95cedd8464a87f82221283612732ae4f3f305
+Commit: 720f62bddb7226106071d4728c292cb1df519ceb
+Retrieved/reviewed with WebFetch, 2026-10-17; pinned source artifact also checked
+byte-for-byte to correct a transcription error in the fetched ECC table.
+
+Original files:
+https://raw.githubusercontent.com/nayuki/QR-Code-generator/v1.8.0/c/qrcodegen.c
+  Git blob: 861704426a9ed38723b7089de8579c6f332ab600 (41771 bytes)
+https://raw.githubusercontent.com/nayuki/QR-Code-generator/v1.8.0/c/qrcodegen.h
+  Git blob: 6bbc15762a8af18c792a344632e2e538974df1a0 (17866 bytes)
+
+Local changes:
+- Define NDEBUG before including assert.h. BoBo exports neither abort nor assert
+  failure handlers. This applies to this translation unit only; no SDK/global
+  build flags are changed. All upstream caller preconditions still apply.
+- Replace the single labs call in getPenaltyScore with explicit signed-long
+  absolute value. Its operand is within +/-313290 (177*177*10); LONG_MIN cannot
+  occur. labs is not in the BoBo host libc whitelist.
+- LICENSE is the complete MIT notice extracted from the source/header comments.
+
+qrcodegen.h is unchanged. All C functions and version/ECC tables are retained.
+The test tool reverses the two C patches and checks exact upstream Git blobs.
+Call encodeText with two disjoint buffers of BUFFER_LEN_FOR_VERSION(maxVersion),
+valid version/ECC/mask values, and check true before getSize/getModule. Heap or
+static buffers avoid task-stack pressure; version 16 needs 822 bytes per buffer.

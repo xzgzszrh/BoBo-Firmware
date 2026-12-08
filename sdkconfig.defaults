@@ -1,0 +1,101 @@
+# ESP-IDF 6.1 configuration for the Metalio E-Ink 4 Plus (ESP32-S31).
+# Arduino-ESP32 4.0 runs as an IDF component; PlatformIO writes the resolved
+# sdkconfig.<env> next to this file, and scripts/sync_sdkconfig.py carries
+# later changes here into it (IDF itself would keep the first values).
+
+# --- CPU, flash, partitions --------------------------------------------------
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_320=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_bobo.csv"
+# -Os: both 6.25 MB OTA slots are full-size already (16 MB minus the 3.4 MB
+# built-in font partition), and -O2 grows the image ~1 MB past them.
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+
+# --- Octal PSRAM (200 MHz, as the factory firmware runs it) -------------------
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_200M=y
+CONFIG_SPIRAM_BOOT_INIT=y
+CONFIG_SPIRAM_USE_MALLOC=y
+# Plain malloc() goes to the 200 MHz octal PSRAM from 16 bytes up, like the
+# vendor firmware (2.0.66): Wi-Fi, TLS, DMA and the EPD driver ask for internal
+# RAM explicitly. At 2048 every string, vector and small object landed in the
+# 300 KB main SRAM and fragmented it (largest free block 28 B after an hour).
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=65536
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY=y
+CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM=y
+
+# --- Internal RAM -------------------------------------------------------------
+# The S31's 492 KB SRAM is one segment for IRAM code, data and the heap, and
+# the EPD line queues and DMA buffers take ~95 KB of it. Static Wi-Fi buffers
+# are internal too: 6+6 like the vendor firmware instead of the IDF default
+# 16+16 (the EINK-4 S3 build runs 8+8), and the Wi-Fi IRAM optimizations stay
+# off so their code does not come out of the heap: the TX and RX ones are
+# ~27 KB of heap, for throughput a reader (at most a 64 KB/s voice chat or an
+# OTA download) does not need.
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=6
+CONFIG_ESP_WIFI_STATIC_TX_BUFFER_NUM=6
+CONFIG_ESP_WIFI_CACHE_TX_BUFFER_NUM=16
+CONFIG_ESP_WIFI_RX_BA_WIN=8
+CONFIG_ESP_WIFI_IRAM_OPT=n
+CONFIG_ESP_WIFI_RX_IRAM_OPT=n
+CONFIG_ESP_WIFI_EXTRA_IRAM_OPT=n
+CONFIG_ESP_WIFI_SLP_IRAM_OPT=n
+
+# --- RTOS / Arduino -----------------------------------------------------------
+CONFIG_FREERTOS_HZ=1000
+CONFIG_AUTOSTART_ARDUINO=y
+CONFIG_ARDUINO_RUN_CORE1=y
+CONFIG_ARDUINO_EVENT_RUN_CORE1=y
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+# A full GC16 refresh keeps both EPDiy feeder tasks busy for ~0.5 s.
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=10
+# Arduino-ESP32 and its libraries expect newlib.
+CONFIG_LIBC_NEWLIB=y
+
+# Leave the cloud/IoT wrappers out of the Arduino core.
+CONFIG_ARDUINO_SELECTIVE_COMPILATION=y
+CONFIG_ARDUINO_SELECTIVE_RainMaker=n
+CONFIG_ARDUINO_SELECTIVE_Insights=n
+CONFIG_ARDUINO_SELECTIVE_Zigbee=n
+CONFIG_ARDUINO_SELECTIVE_Matter=n
+CONFIG_ARDUINO_SELECTIVE_OpenThread=n
+CONFIG_ARDUINO_SELECTIVE_ESP_SR=n
+CONFIG_ARDUINO_SELECTIVE_BLE=n
+CONFIG_ARDUINO_SELECTIVE_BluetoothSerial=n
+CONFIG_ARDUINO_SELECTIVE_SimpleBLE=n
+
+# --- Radio --------------------------------------------------------------------
+CONFIG_BT_ENABLED=n
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+# SecureClient runs on mbedTLS (FREEINK_NET_MBEDTLS): TLS 1.3 for servers that
+# require it, and the ~40 KB per-session buffers in PSRAM.
+CONFIG_MBEDTLS_SSL_PROTO_TLS1_3=y
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+
+# --- USB drive (components/arduino_tinyusb) -----------------------------------
+# 文件传输 -> USB 磁盘: TinyUSB MSC on the S31's high-speed OTG controller, as
+# CrossPoint ships it (d4e7f035). Upstream links the prebuilt TinyUSB and cuts
+# every other class and the host stack out of it (scripts/trim_tinyusb.py) to
+# keep ~49 KB of internal RAM for Wi-Fi and JPEG decoding; here the same set is
+# chosen at build time. USB Serial/JTAG stays the console.
+CONFIG_TINYUSB_ENABLED=y
+CONFIG_TINYUSB_MSC_ENABLED=y
+CONFIG_TINYUSB_CDC_ENABLED=n
+CONFIG_TINYUSB_HID_ENABLED=n
+CONFIG_TINYUSB_MIDI_ENABLED=n
+CONFIG_TINYUSB_AUDIO_ENABLED=n
+CONFIG_TINYUSB_VIDEO_ENABLED=n
+CONFIG_TINYUSB_DFU_RT_ENABLED=n
+CONFIG_TINYUSB_DFU_ENABLED=n
+CONFIG_TINYUSB_VENDOR_ENABLED=n
+CONFIG_TINYUSB_NCM_ENABLED=n
+
+# --- Logging ------------------------------------------------------------------
+CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

@@ -1,0 +1,14 @@
+{
+  "id": "lua-2048",
+  "name": "2048",
+  "name_zh_hant": "2048",
+  "name_en": "2048",
+  "version": "0.1.0",
+  "api": 7,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "fun",
+  "description": "滑动合并数字，离线可玩，回合制不刷屏。轻应用示例（Lua，API 7）。",
+  "permissions": []
+}

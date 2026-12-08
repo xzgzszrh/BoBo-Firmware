@@ -1,0 +1,13 @@
+{
+  "id": "coin-flip",
+  "name": "正反面",
+  "name_en": "Coin Flip",
+  "version": "1.0.0",
+  "api": 7,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "tools",
+  "description": "随机出正面或反面，记录次数和最近 30 次，可以连翻 10 次。",
+  "permissions": []
+}

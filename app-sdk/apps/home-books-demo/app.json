@@ -1,0 +1,23 @@
+{
+  "id": "home-books-demo",
+  "name": "书摊示例",
+  "name_zh_hant": "書攤示例",
+  "name_en": "Home Books Demo",
+  "version": "0.1.0",
+  "api": 8,
+  "category": "reading",
+  "developer": "BoBo",
+  "description": "自带引擎的阅读应用示例（API 8）：书单、分页阅读，阅读时长计入阅读统计，读过的书放进首页「最近阅读」。不联网，书是内置的三篇短文。",
+  "features": [
+    "书单与分页阅读，点按、滑动或按键翻页",
+    "阅读时长计入系统的阅读统计",
+    "离开一本书时放进首页「最近阅读」，点开直接回到那一页"
+  ],
+  "elf": "app.elf",
+  "permissions": [
+    "home.books",
+    "reading.stats",
+    "存储：在本机保存每本书读到的页数"
+  ],
+  "changelog": "0.1.0：首个版本，API 8 首页书籍与阅读时长示例。"
+}

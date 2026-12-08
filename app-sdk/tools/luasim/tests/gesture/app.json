@@ -1,0 +1,1 @@
+{"id": "lua-gesture", "name": "手势区", "name_en": "Gesture zone", "version": "0.1.0", "api": 7, "runtime": "lua", "entry": "main.lua", "type": "light"}

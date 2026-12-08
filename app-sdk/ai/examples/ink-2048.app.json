@@ -1,0 +1,15 @@
+{
+  "id": "ink-2048",
+  "name": "合成2048",
+  "name_zh_hant": "合成2048",
+  "name_en": "2048 Sizes",
+  "version": "2.0.1",
+  "api": 7,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "fun",
+  "developer": "BoBoOS",
+  "description": "3×3 到 6×6 四种棋盘的 2048：滑动或按键合并数字，可撤销一步，各尺寸分别记最高分，退出后接着玩。",
+  "permissions": []
+}

@@ -1,0 +1,31 @@
+{
+  "id": "comic-engine",
+  "name": "极速漫画",
+  "name_zh_hant": "極速漫畫",
+  "name_en": "Comic Engine",
+  "version": "0.1.0",
+  "api": 8,
+  "category": "reading",
+  "developer": "BoBo",
+  "description": "本地漫画阅读引擎示例（API 8）：替系统打开 CBZ / ZIP 漫画，直接显示包里的 JPEG / PNG 页面。",
+  "details": "在 设置 › 阅读 › 阅读引擎 里把 CBZ 或 ZIP 交给它，或在 BoBo 阅读书库长按一本漫画 › 打开方式 选它。翻页记位置，下次从最近阅读打开回到同一页；阅读时长计入阅读统计。示例只显示 ZIP 里未压缩（stored）的图片。",
+  "features": [
+    "作为 CBZ / ZIP 的阅读引擎由系统打开",
+    "点按左右半屏、滑动或侧键翻页",
+    "记住页数，首页最近阅读显示进度",
+    "阅读时长计入阅读统计"
+  ],
+  "elf": "app.elf",
+  "permissions": [
+    "reader.engine",
+    "reading.stats",
+    "buttons",
+    "存储：只读打开你选择用本应用打开的漫画文件，不访问其他文件"
+  ],
+  "reader": {
+    "formats": ["cbz", "zip"],
+    "name": "极速漫画",
+    "description": "直接显示 ZIP 里未压缩的 JPEG / PNG 页面（示例引擎）"
+  },
+  "changelog": "0.1.0：首个版本，API 8 阅读引擎示例。"
+}

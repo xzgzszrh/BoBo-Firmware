@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Files - BoBo Reader</title>
+  <style>
+    :root {
+      --font-color: #333;
+      --bg: #f5f5f5;
+      --title-color: #2c3e50;
+      --card-bg: #fff;
+      --label-color: #7f8c8d;
+      --border-color: #eee;
+      --accent-color: rgb(110, 154, 130);
+      --accent-hover-color: #5a8c73;
+      --danger-color: #c0392b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --font-color: #f5f5f5;
+        --bg: #333;
+        --title-color: #ecf0f1;
+        --card-bg: #444;
+        --label-color: #bdc3c7;
+        --border-color: #555;
+        color-scheme: dark;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+      background-color: var(--bg);
+      color: var(--font-color);
+    }
+    h1 {
+      color: var(--title-color);
+      border-bottom: 2px solid var(--accent-color);
+      padding-bottom: 10px;
+    }
+    .card {
+      background: var(--card-bg);
+      border-radius: 8px;
+      padding: 20px;
+      margin: 15px 0;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    .nav-links { margin: 20px 0; display: flex; gap: 10px; flex-wrap: wrap; }
+    .nav-links a { padding: 10px 20px; color: var(--font-color); text-decoration: none; border-radius: 4px; }
+    .nav-links a.active { background-color: var(--accent-color); color: #fff; }
+    .nav-links a:not(.active):hover { background-color: var(--accent-hover-color); color: #fff; }
+    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    button, .button {
+      border: none;
+      border-radius: 4px;
+      padding: 8px 16px;
+      background: var(--accent-color);
+      color: #fff;
+      font-size: 0.95em;
+      cursor: pointer;
+    }
+    button:hover, .button:hover { background: var(--accent-hover-color); }
+    button.secondary { background: transparent; color: var(--font-color); border: 1px solid var(--border-color); }
+    button.danger { background: var(--danger-color); }
+    button:disabled { opacity: 0.5; cursor: default; }
+    #fileInput { display: none; }
+    .drop-zone {
+      margin-top: 12px;
+      padding: 18px;
+      border: 2px dashed var(--border-color);
+      border-radius: 8px;
+      text-align: center;
+      color: var(--label-color);
+    }
+    .drop-zone.over { border-color: var(--accent-color); color: var(--accent-color); }
+    .uploads { margin-top: 10px; }
+    .upload-row { display: flex; gap: 10px; align-items: center; font-size: 0.9em; margin: 6px 0; }
+    .upload-row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .upload-row progress { width: 40%; }
+    .upload-row.error { color: var(--danger-color); }
+    .breadcrumb a { color: var(--accent-color); text-decoration: none; }
+    .breadcrumb .sep { margin: 0 6px; color: var(--label-color); }
+    .summary { color: var(--label-color); font-size: 0.9em; margin-top: 6px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border-color); }
+    th { color: var(--label-color); font-weight: 600; font-size: 0.85em; }
+    td.size { white-space: nowrap; color: var(--label-color); }
+    td.actions { white-space: nowrap; text-align: right; }
+    td.actions button { padding: 4px 8px; background: transparent; color: var(--font-color); }
+    td.actions button:hover { background: var(--border-color); }
+    a.item { color: var(--font-color); text-decoration: none; word-break: break-all; }
+    a.item:hover { color: var(--accent-color); }
+    .empty { text-align: center; color: var(--label-color); padding: 24px 0; }
+  </style>
+</head>
+<body>
+<h1><svg width="48" height="48" viewBox="0 0 100 100" style="vertical-align:middle;margin-right:10px" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#1E1E1C"/><g transform="translate(19 25) scale(.5)"><path d="M0,48V18A18,18 0 0 1 36,18V48Z" fill="#FF5A1F"/><path d="M0,52H36V82A18,18 0 0 1 0,82ZM6,58V82A12,12 0 0 0 30,82V58Z" fill="#fff" fill-rule="evenodd"/><path d="M50,0H94A30,30 0 0 1 94,60H50ZM50,40H94A30,30 0 0 1 94,100H50ZM76,20V40H94A10,10 0 0 0 94,20ZM76,60V80H94A10,10 0 0 0 94,60Z" fill="#fff"/></g></svg>BoBo Reader</h1>
+
+<div class="nav-links">
+  <a href="/">Home</a>
+  <a href="/files" class="active">File Manager</a>
+  <a href="/settings">Settings</a>
+  <a href="/fonts">Fonts</a>
+</div>
+
+<div class="card">
+  <div class="toolbar">
+    <button onclick="document.getElementById('fileInput').click()">Upload</button>
+    <button class="secondary" onclick="createFolder()">New folder</button>
+    <button class="danger" id="deleteSelected" onclick="deleteSelected()" disabled>Delete selected</button>
+  </div>
+  <input type="file" id="fileInput" multiple onchange="uploadFiles(this.files); this.value = ''">
+  <div class="drop-zone" id="dropZone">Drop files here to upload</div>
+  <div class="uploads" id="uploads"></div>
+</div>
+
+<div class="card">
+  <div class="breadcrumb" id="breadcrumb"></div>
+  <div class="summary" id="summary"></div>
+  <div id="fileTable"></div>
+</div>
+
+<script>
+  const currentPath = new URLSearchParams(location.search).get('path') || '/';
+  const WS_PORT = (Number(location.port) || 80) + 1;
+  const WS_CHUNK_SIZE = 4096;
+
+  function escapeHtml(s) {
+    return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;').replaceAll("'", '&#039;');
+  }
+
+  function formatSize(bytes) {
+    if (!bytes) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+    return (bytes / Math.pow(1024, i)).toFixed(i ? 1 : 0) + ' ' + units[i];
+  }
+
+  // URI-encoded, with ' escaped too, for paths inside onclick='...' strings.
+  function enc(s) {
+    return encodeURIComponent(s).replaceAll("'", '%27');
+  }
+
+  function joinPath(dir, name) {
+    return (dir.endsWith('/') ? dir : dir + '/') + name;
+  }
+
+  function post(url, fields) {
+    const body = new FormData();
+    for (const [k, v] of Object.entries(fields)) body.append(k, v);
+    return fetch(url, { method: 'POST', body }).then(async res => {
+      if (!res.ok) throw new Error(await res.text() || res.statusText);
+    });
+  }
+
+  function renderBreadcrumb() {
+    const parts = currentPath.split('/').filter(Boolean);
+    let html = parts.length ? '<a href="/files">SD card</a>' : 'SD card';
+    parts.forEach((part, i) => {
+      const path = '/' + parts.slice(0, i + 1).join('/');
+      html += '<span class="sep">›</span>';
+      html += i === parts.length - 1 ? escapeHtml(part)
+                                     : `<a href="/files?path=${encodeURIComponent(path)}">${escapeHtml(part)}</a>`;
+    });
+    document.getElementById('breadcrumb').innerHTML = html;
+  }
+
+  async function loadFiles() {
+    const table = document.getElementById('fileTable');
+    let files;
+    try {
+      const res = await fetch('/api/files?path=' + encodeURIComponent(currentPath) + '&_=' + Date.now());
+      if (!res.ok) throw new Error(res.status + ' ' + res.statusText);
+      files = await res.json();
+    } catch (e) {
+      table.innerHTML = '<div class="empty">Could not load this folder</div>';
+      return;
+    }
+    files.sort((a, b) => (b.isDirectory - a.isDirectory) || a.name.localeCompare(b.name));
+    const folders = files.filter(f => f.isDirectory).length;
+    const total = files.reduce((sum, f) => sum + (f.size || 0), 0);
+    document.getElementById('summary').textContent =
+      `${folders} folder(s), ${files.length - folders} file(s), ${formatSize(total)}`;
+    if (!files.length) {
+      table.innerHTML = '<div class="empty">This folder is empty</div>';
+      return;
+    }
+    let html = '<table><tr><th style="width:28px"><input type="checkbox" onchange="selectAll(this.checked)"></th>' +
+               '<th>Name</th><th>Size</th><th></th></tr>';
+    for (const f of files) {
+      const path = joinPath(currentPath, f.name);
+      const p = escapeHtml(path);
+      const href = f.isDirectory ? `/files?path=${encodeURIComponent(path)}`
+                                 : `/download?path=${encodeURIComponent(path)}`;
+      html += `<tr><td><input type="checkbox" class="select" data-path="${p}" onchange="updateSelection()"></td>`;
+      html += `<td><a class="item" href="${href}">${f.isDirectory ? '📁 ' : ''}${escapeHtml(f.name)}</a></td>`;
+      html += `<td class="size">${f.isDirectory ? '' : formatSize(f.size)}</td><td class="actions">`;
+      if (!f.isDirectory) {
+        html += `<button title="Rename" onclick="renameItem('${enc(path)}')">✏️</button>`;
+        html += `<button title="Move" onclick="moveItem('${enc(path)}')">📂</button>`;
+      }
+      html += `<button title="Delete" onclick="deleteItems(['${enc(path)}'])">🗑️</button></td></tr>`;
+    }
+    table.innerHTML = html + '</table>';
+    updateSelection();
+  }
+
+  function selectedPaths() {
+    return [...document.querySelectorAll('.select:checked')].map(box => box.dataset.path);
+  }
+
+  function selectAll(checked) {
+    document.querySelectorAll('.select').forEach(box => { box.checked = checked; });
+    updateSelection();
+  }
+
+  function updateSelection() {
+    document.getElementById('deleteSelected').disabled = selectedPaths().length === 0;
+  }
+
+  async function createFolder() {
+    const name = (prompt('Folder name') || '').trim();
+    if (!name) return;
+    if (!/^(?!\.{1,2}$)[^"*:<>?\/\\|]+$/.test(name)) {
+      alert('A folder name cannot contain " * : < > ? / \\ | and cannot be . or ..');
+      return;
+    }
+    try {
+      await post('/mkdir', { name, path: currentPath });
+      loadFiles();
+    } catch (e) {
+      alert('Could not create the folder: ' + e.message);
+    }
+  }
+
+  async function renameItem(encoded) {
+    const path = decodeURIComponent(encoded);
+    const oldName = path.split('/').pop();
+    const name = (prompt('New name', oldName) || '').trim();
+    if (!name || name === oldName) return;
+    if (name.includes('/') || name.includes('\\')) {
+      alert('A file name cannot contain slashes.');
+      return;
+    }
+    try {
+      await post('/rename', { path, name });
+      loadFiles();
+    } catch (e) {
+      alert('Could not rename: ' + e.message);
+    }
+  }
+
+  async function moveItem(encoded) {
+    const path = decodeURIComponent(encoded);
+    let dest = (prompt('Move to folder', currentPath) || '').trim();
+    if (!dest) return;
+    if (!dest.startsWith('/')) dest = '/' + dest;
+    if (dest.length > 1 && dest.endsWith('/')) dest = dest.slice(0, -1);
+    try {
+      await post('/move', { path, dest });
+      loadFiles();
+    } catch (e) {
+      alert('Could not move: ' + e.message);
+    }
+  }
+
+  function deleteSelected() {
+    deleteItems(selectedPaths().map(encodeURIComponent));
+  }
+
+  async function deleteItems(encodedPaths) {
+    const paths = encodedPaths.map(decodeURIComponent);
+    if (!paths.length) return;
+    const label = paths.length === 1 ? paths[0].split('/').pop() : paths.length + ' items';
+    if (!confirm('Delete ' + label + '?')) return;
+    try {
+      const res = await fetch('/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'paths=' + encodeURIComponent(JSON.stringify(paths))
+      });
+      if (!res.ok) throw new Error(await res.text());
+    } catch (e) {
+      alert('Could not delete: ' + e.message);
+    }
+    loadFiles();
+  }
+
+  // WebSocket upload: START:<name>:<size>:<path>, then binary chunks; the
+  // device answers READY, PROGRESS, and DONE or ERROR:<message>.
+  function uploadWebSocket(file, onProgress) {
+    return new Promise((resolve, reject) => {
+      const ws = new WebSocket(`ws://${location.hostname}:${WS_PORT}/`);
+      ws.binaryType = 'arraybuffer';
+      let opened = false;
+      let done = false;
+      ws.onopen = () => {
+        opened = true;
+        ws.send(`START:${file.name}:${file.size}:${currentPath}`);
+      };
+      ws.onmessage = async event => {
+        const msg = event.data;
+        if (msg === 'READY') {
+          try {
+            for (let offset = 0; offset < file.size;) {
+              const end = Math.min(offset + WS_CHUNK_SIZE, file.size);
+              const buffer = await file.slice(offset, end).arrayBuffer();
+              while (ws.bufferedAmount > WS_CHUNK_SIZE * 2 && ws.readyState === WebSocket.OPEN) {
+                await new Promise(r => setTimeout(r, 5));
+              }
+              if (ws.readyState !== WebSocket.OPEN) throw new Error('Connection closed');
+              ws.send(buffer);
+              offset = end;
+              onProgress(offset / file.size);
+            }
+          } catch (e) {
+            ws.close();
+            reject(e);
+          }
+        } else if (msg === 'DONE') {
+          done = true;
+          ws.close();
+          resolve();
+        } else if (typeof msg === 'string' && msg.startsWith('ERROR:')) {
+          done = true;
+          ws.close();
+          reject(Object.assign(new Error(msg.substring(6)), { fromDevice: true }));
+        }
+      };
+      ws.onclose = () => {
+        if (!done) reject(Object.assign(new Error('Connection closed'), { notOpened: !opened }));
+      };
+    });
+  }
+
+  function uploadHttp(file, onProgress) {
+    return new Promise((resolve, reject) => {
+      const body = new FormData();
+      body.append('file', file);
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/upload?path=' + encodeURIComponent(currentPath));
+      xhr.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+      xhr.onload = () => xhr.status === 200 ? resolve() : reject(new Error(xhr.responseText || 'Upload failed'));
+      xhr.onerror = () => reject(new Error('Network error'));
+      xhr.send(body);
+    });
+  }
+
+  let uploadQueue = Promise.resolve();
+
+  function uploadFiles(fileList) {
+    for (const file of fileList) {
+      const row = document.createElement('div');
+      row.className = 'upload-row';
+      row.innerHTML = `<span class="name">${escapeHtml(file.name)}</span><progress max="1" value="0"></progress>` +
+                      '<span class="state">Waiting</span>';
+      document.getElementById('uploads').appendChild(row);
+      const bar = row.querySelector('progress');
+      const state = row.querySelector('.state');
+      const progress = fraction => { bar.value = fraction; state.textContent = Math.round(fraction * 100) + '%'; };
+      uploadQueue = uploadQueue.then(async () => {
+        try {
+          try {
+            await uploadWebSocket(file, progress);
+          } catch (e) {
+            // Only a WebSocket that never connected falls back to HTTP; a
+            // device error (e.g. the file exists) is final.
+            if (!e.notOpened) throw e;
+            await uploadHttp(file, progress);
+          }
+          progress(1);
+          state.textContent = 'Done';
+          loadFiles();
+        } catch (e) {
+          row.classList.add('error');
+          state.textContent = e.message;
+        }
+      });
+    }
+  }
+
+  const dropZone = document.getElementById('dropZone');
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('over');
+    uploadFiles(e.dataTransfer.files);
+  });
+  dropZone.addEventListener('click', () => document.getElementById('fileInput').click());
+
+  renderBreadcrumb();
+  loadFiles();
+</script>
+</body>
+</html>

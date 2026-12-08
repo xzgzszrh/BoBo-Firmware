@@ -1,0 +1,10 @@
+{
+  "id": "bobo-notes",
+  "name": "便签",
+  "name_en": "Notes",
+  "version": "1.0.0",
+  "api": 1,
+  "min_firmware_build": 177,
+  "description": "一张随手记的便签（ELF 应用示例）",
+  "elf": "app.elf"
+}

@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "prefix": "mcd",
+  "requires": ["token"],
+  "remote": {
+    "url": "https://mcp.mcd.cn",
+    "headers": {"Authorization": "Bearer {{state.token}}"},
+    "include": [
+      "now-time-info",
+      "query-nearby-stores",
+      "delivery-query-addresses",
+      "query-meals",
+      "query-meal-detail",
+      "calculate-price",
+      "list-nutrition-foods",
+      "query-store-coupons",
+      "available-coupons",
+      "auto-bind-coupons",
+      "query-my-coupons",
+      "query-my-account",
+      "campaign-calendar",
+      "order-list",
+      "query-order",
+      "mall-points-products",
+      "mall-product-detail"
+    ],
+    "exclude": [
+      "create-order",
+      "cancel-order",
+      "mall-create-order",
+      "draw-lottery",
+      "party-order-create",
+      "delivery-create-address"
+    ]
+  }
+}

@@ -1,0 +1,62 @@
+# ink-ledger (记账本): empty month -> add spending (keypad, category, day, note) -> add income -> more entries ->
+# month summary -> edit -> delete -> previous month -> resume
+# keypad: 1 7, 2 8, 3 9, 4 4, 5 5, 6 6, 7 1, 8 2, 9 3, 10 ., 11 0, 12 退格
+shot 01-empty-month
+tap_id kt 1
+shot 02-form
+tap_id key 7
+tap_id key 5
+tap_id key 10
+tap_id key 5
+tap_id cat 1
+shot 03-typed
+tap_id kt 1
+text noodles
+tap_id save
+shot 04-one-entry
+tap_id kt 1
+tap_id kind 2
+tap_id key 9
+tap_id key 11
+tap_id key 11
+tap_id key 11
+tap_id save
+tap_id kt 1
+tap_id key 4
+tap_id key 8
+tap_id cat 2
+tap_id day 2
+tap_id save
+tap_id kt 1
+tap_id key 1
+tap_id key 9
+tap_id key 9
+tap_id cat 3
+tap_id day 3
+tap_id save
+tap_id kt 1
+tap_id save
+shot 05-toast-no-amount
+tap_id kb
+shot 06-month-summary
+tap_id entry 1
+shot 07-edit-form
+tap_id key 12
+tap_id key 6
+tap_id save
+shot 08-edited
+tap_id entry 2
+tap_id delete
+shot 09-delete-dialog
+tap_id dlg 2
+shot 10-after-delete
+key down
+key down
+key down
+shot 11-key-focus
+restart
+shot 12-resumed
+tap_id prev
+shot 13-previous-month
+tap_id next
+swipe up

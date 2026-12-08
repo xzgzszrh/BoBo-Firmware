@@ -1,0 +1,504 @@
+{
+  "schema": 1,
+  "home": "home",
+  "state": {
+    "mode": "pickup",
+    "beType": "1",
+    "orderType": "1"
+  },
+  "maps": {
+    "mode": {"pickup": "到店自取", "drive": "得来速", "delivery": "外送"},
+    "storeScreen": {"delivery": "addresses", "*": "stores"}
+  },
+  "screens": {
+    "home": {
+      "kind": "menu",
+      "title": "麦当劳",
+      "load": {"tool": "query-my-account", "cache": 300},
+      "summary": [
+        {
+          "label": "可用积分",
+          "value": "{{result.**.availablePoint ?? result.**.availablePoints ?? result.**.currentPoint ?? result.**.point|num}}",
+          "open": "account"
+        },
+        {"label": "点餐方式", "value": "{{state.mode|map:mode}}", "open": "mode"}
+      ],
+      "items": [
+        {
+          "label": "门店",
+          "if": "state.mode != delivery",
+          "subtitle": "{{state.storeAddress}}",
+          "value": "{{state.storeName ?? '未选择'|trunc:8}}",
+          "open": "stores"
+        },
+        {
+          "label": "外送地址",
+          "if": "state.mode == delivery",
+          "subtitle": "{{state.addressText}}",
+          "value": "{{state.storeName ?? '未选择'|trunc:8}}",
+          "open": "addresses"
+        },
+        {"label": "菜单与价格", "subtitle": "{{state.storeName}}", "open": "categories"},
+        {"label": "门店可用券", "open": "storeCoupons"},
+        {"label": "我的优惠券", "open": "myCoupons"},
+        {"label": "领券中心", "subtitle": "查看并一键领取免费券", "open": "available"},
+        {"label": "积分商城", "subtitle": "只浏览，兑换请在麦当劳 App 里操作", "open": "mall"},
+        {"label": "我的订单", "open": "orders"},
+        {"label": "活动日历", "open": "calendar"}
+      ]
+    },
+
+    "mode": {
+      "kind": "menu",
+      "title": "点餐方式",
+      "items": [
+        {
+          "label": "到店自取",
+          "subtitle": "在餐厅柜台取餐",
+          "checked": "state.mode == pickup",
+          "set": {
+            "mode": "pickup",
+            "beType": "1",
+            "orderType": "1",
+            "storeCode": {"if": "state.mode == pickup", "then": "{{state.storeCode}}"},
+            "storeName": {"if": "state.mode == pickup", "then": "{{state.storeName}}"},
+            "storeAddress": {"if": "state.mode == pickup", "then": "{{state.storeAddress}}"},
+            "beCode": {"if": "state.mode == pickup", "then": "{{state.beCode}}"},
+            "addressId": "",
+            "addressText": ""
+          },
+          "back": true
+        },
+        {
+          "label": "得来速",
+          "subtitle": "开车到得来速车道取餐",
+          "checked": "state.mode == drive",
+          "set": {
+            "mode": "drive",
+            "beType": "5",
+            "orderType": "1",
+            "storeCode": {"if": "state.mode == drive", "then": "{{state.storeCode}}"},
+            "storeName": {"if": "state.mode == drive", "then": "{{state.storeName}}"},
+            "storeAddress": {"if": "state.mode == drive", "then": "{{state.storeAddress}}"},
+            "beCode": {"if": "state.mode == drive", "then": "{{state.beCode}}"},
+            "addressId": "",
+            "addressText": ""
+          },
+          "back": true
+        },
+        {
+          "label": "外送",
+          "subtitle": "送到麦当劳 App 里保存的地址",
+          "checked": "state.mode == delivery",
+          "set": {
+            "mode": "delivery",
+            "beType": "2",
+            "orderType": "2",
+            "storeCode": {"if": "state.mode == delivery", "then": "{{state.storeCode}}"},
+            "storeName": {"if": "state.mode == delivery", "then": "{{state.storeName}}"},
+            "storeAddress": {"if": "state.mode == delivery", "then": "{{state.storeAddress}}"},
+            "beCode": {"if": "state.mode == delivery", "then": "{{state.beCode}}"},
+            "addressId": {"if": "state.mode == delivery", "then": "{{state.addressId}}"},
+            "addressText": {"if": "state.mode == delivery", "then": "{{state.addressText}}"}
+          },
+          "back": true
+        }
+      ]
+    },
+
+    "stores": {
+      "kind": "list",
+      "title": "收藏的门店",
+      "load": {
+        "tool": "query-nearby-stores",
+        "args": {"searchType": 1, "beType": "{{state.beType|int}}"}
+      },
+      "items": "data.stores ?? data.storeList ?? data.list ?? *auto",
+      "row": {
+        "title": "{{item.storeName ?? item.name}}",
+        "subtitle": "{{item.address ?? item.storeAddress ?? item.addr}}",
+        "value": "{{item.distance ?? item.distanceText}}"
+      },
+      "empty": "没有收藏的门店。点「搜索门店」按城市查找，或在麦当劳 App 里收藏常去的门店",
+      "tap": {
+        "set": {
+          "storeCode": "{{item.storeCode ?? item.code}}",
+          "storeName": "{{item.storeName ?? item.name}}",
+          "storeAddress": "{{item.address ?? item.storeAddress ?? item.addr|trunc:30}}",
+          "beCode": "{{item.beCode ?? item.beList.0.beCode}}"
+        },
+        "message": "已选择：{{item.storeName ?? item.name}}",
+        "back": true
+      },
+      "actions": [{"label": "搜索门店", "open": "storeSearch"}]
+    },
+
+    "storeSearch": {
+      "kind": "form",
+      "title": "搜索门店",
+      "description": "选择城市，可再输入商圈或路名（键盘只能输入拼音、英文和数字）。",
+      "fields": [
+        {
+          "key": "city",
+          "label": "城市",
+          "type": "choice",
+          "required": true,
+          "options": ["北京市", "上海市", "广州市", "深圳市", "杭州市", "南京市", "苏州市", "成都市", "重庆市",
+                      "武汉市", "西安市", "天津市", "长沙市", "郑州市", "青岛市", "厦门市", "宁波市", "福州市",
+                      "合肥市", "济南市", "沈阳市", "大连市", "昆明市", "无锡市", "东莞市", "佛山市"]
+        },
+        {"key": "keyword", "label": "关键词", "type": "text", "placeholder": "可不填"}
+      ],
+      "submitLabel": "搜索",
+      "submit": {"open": "storeResults", "params": {"city": "{{input.city}}", "keyword": "{{input.keyword}}"}}
+    },
+
+    "storeResults": {
+      "kind": "list",
+      "title": "{{params.city}} {{params.keyword}}",
+      "load": {
+        "tool": "query-nearby-stores",
+        "args": {
+          "searchType": 2,
+          "beType": "{{state.beType|int}}",
+          "city": "{{params.city}}",
+          "keyword": "{{params.keyword}}"
+        }
+      },
+      "items": "data.stores ?? data.storeList ?? data.list ?? *auto",
+      "row": {
+        "title": "{{item.storeName ?? item.name}}",
+        "subtitle": "{{item.address ?? item.storeAddress ?? item.addr}}",
+        "value": "{{item.distance ?? item.distanceText}}"
+      },
+      "empty": "没有找到门店，换个关键词试试",
+      "tap": {
+        "set": {
+          "storeCode": "{{item.storeCode ?? item.code}}",
+          "storeName": "{{item.storeName ?? item.name}}",
+          "storeAddress": "{{item.address ?? item.storeAddress ?? item.addr|trunc:30}}",
+          "beCode": "{{item.beCode ?? item.beList.0.beCode}}"
+        },
+        "message": "已选择：{{item.storeName ?? item.name}}",
+        "back": 3
+      }
+    },
+
+    "addresses": {
+      "kind": "list",
+      "title": "外送地址",
+      "load": {"tool": "delivery-query-addresses", "args": {"beType": 2}},
+      "items": "data.addresses ?? data.addressList ?? data.list ?? *auto",
+      "row": {
+        "title": "{{item.address ?? item.fullAddress ?? item.detailAddress ?? item.addressDetail}}",
+        "subtitle": "{{item.storeName}}",
+        "value": "{{item.contactName ?? item.name|trunc:4}}"
+      },
+      "empty": "还没有外送地址，请先在麦当劳 App 里添加",
+      "tap": {
+        "set": {
+          "addressId": "{{item.addressId ?? item.id}}",
+          "addressText": "{{item.address ?? item.fullAddress ?? item.detailAddress|trunc:30}}",
+          "storeCode": "{{item.storeCode}}",
+          "beCode": "{{item.beCode}}",
+          "storeName": "{{item.storeName ?? '外送'}}",
+          "storeAddress": "{{item.address ?? item.fullAddress ?? item.detailAddress|trunc:30}}"
+        },
+        "message": "已选择外送地址",
+        "back": true
+      }
+    },
+
+    "categories": {
+      "kind": "list",
+      "title": "菜单 · {{state.storeName}}",
+      "requires": [
+        {
+          "if": "state.storeCode",
+          "text": "请先选择门店或外送地址",
+          "label": "去选择",
+          "open": "{{state.mode|map:storeScreen}}"
+        }
+      ],
+      "load": {
+        "tool": "query-meals",
+        "args": {
+          "storeCode": "{{state.storeCode}}",
+          "beCode": {"if": "state.mode != pickup", "then": "{{state.beCode}}"},
+          "orderType": "{{state.orderType|int}}",
+          "beType": "{{state.beType|int}}"
+        },
+        "select": ["data.categories", "data.meals", "categories", "meals"],
+        "cache": 600
+      },
+      "items": "data.categories ?? categories ?? data.menu ?? data.categoryList ?? *auto",
+      "row": {
+        "title": "{{item.name ?? item.categoryName ?? item.title}}",
+        "value": "{{item.meals ?? item.mealList ?? item.products|len|suffix: 款}}"
+      },
+      "empty": "这家门店现在没有可售餐品",
+      "tap": {"open": "meals", "params": {"ci": "{{index}}", "name": "{{item.name ?? item.categoryName ?? item.title}}"}}
+    },
+
+    "meals": {
+      "kind": "list",
+      "title": "{{params.name}}",
+      "load": {
+        "tool": "query-meals",
+        "args": {
+          "storeCode": "{{state.storeCode}}",
+          "beCode": {"if": "state.mode != pickup", "then": "{{state.beCode}}"},
+          "orderType": "{{state.orderType|int}}",
+          "beType": "{{state.beType|int}}"
+        },
+        "select": ["data.categories", "data.meals", "categories", "meals"],
+        "cache": 600
+      },
+      "items": "data.categories.{{params.ci}}.meals ?? categories.{{params.ci}}.meals ?? data.categories.{{params.ci}}.mealList ?? data.categories.{{params.ci}}.products ?? data.categories.{{params.ci}}.items",
+      "lookup": "data.meals.{{item}} ?? meals.{{item}}",
+      "row": {
+        "title": "{{item.name ?? item.mealName ?? item.productName}}",
+        "subtitle": "{{item.desc ?? item.description ?? item.subTitle|strip|trunc:40}}",
+        "value": "{{item.price ?? item.currentPrice ?? item.salePrice|yuan}}"
+      },
+      "empty": "这个分类下没有餐品",
+      "tap": {
+        "open": "meal",
+        "params": {
+          "code": "{{item.code ?? item.mealCode ?? item.productCode ?? key}}",
+          "name": "{{item.name ?? item.mealName ?? item.productName}}"
+        }
+      }
+    },
+
+    "meal": {
+      "kind": "detail",
+      "title": "{{params.name}}",
+      "load": {
+        "tool": "query-meal-detail",
+        "args": {
+          "code": "{{params.code}}",
+          "mealCode": "{{params.code}}",
+          "productCode": "{{params.code}}",
+          "storeCode": "{{state.storeCode}}",
+          "beCode": {"if": "state.mode != pickup", "then": "{{state.beCode}}"},
+          "orderType": "{{state.orderType|int}}"
+        }
+      },
+      "sections": [
+        {
+          "fields": [
+            {"label": "名称", "value": "{{result.**.name ?? result.**.mealName ?? params.name}}"},
+            {"label": "价格", "value": "{{result.**.price ?? result.**.currentPrice|money}}"},
+            {"label": "说明", "value": "{{result.**.desc ?? result.**.description|strip}}"}
+          ]
+        },
+        {
+          "title": "套餐内容",
+          "items": "**.rounds ?? **.choices ?? **.groups ?? **.items",
+          "row": {
+            "title": "{{item.name ?? item.roundName ?? item.title}}",
+            "subtitle": "{{item.choices ?? item.items ?? item.products|join}}"
+          }
+        }
+      ],
+      "actions": [{"label": "原始数据", "view": "result"}]
+    },
+
+    "storeCoupons": {
+      "kind": "list",
+      "title": "门店可用券",
+      "requires": [
+        {
+          "if": "state.storeCode",
+          "text": "请先选择门店或外送地址",
+          "label": "去选择",
+          "open": "{{state.mode|map:storeScreen}}"
+        }
+      ],
+      "load": {
+        "tool": "query-store-coupons",
+        "args": {
+          "storeCode": "{{state.storeCode}}",
+          "beCode": {"if": "state.mode != pickup", "then": "{{state.beCode}}"},
+          "orderType": "{{state.orderType|int}}"
+        }
+      },
+      "items": "data.coupons ?? data.couponList ?? data.list ?? *auto",
+      "row": {
+        "title": "{{item.couponName ?? item.name ?? item.title}}",
+        "subtitle": "{{item.validDate ?? item.endTime ?? item.expireTime ?? item.desc|trunc:40}}",
+        "value": "{{item.price ?? item.discountPrice|money}}"
+      },
+      "empty": "这家门店暂时没有可用的券",
+      "tap": {"view": "item", "title": "{{item.couponName ?? item.name ?? item.title}}"}
+    },
+
+    "myCoupons": {
+      "kind": "list",
+      "title": "我的优惠券",
+      "load": {
+        "tool": "query-my-coupons",
+        "args": {"pageNo": "{{page}}", "page": "{{page}}", "pageNum": "{{page}}", "pageSize": 20, "size": 20}
+      },
+      "page": {"start": 1, "size": 20},
+      "items": "data.coupons ?? data.couponList ?? data.list ?? *auto",
+      "row": {
+        "title": "{{item.couponName ?? item.name ?? item.title}}",
+        "subtitle": "{{item.validDate ?? item.endTime ?? item.expireTime|trunc:40}}",
+        "badge": "{{item.statusText ?? item.statusName}}"
+      },
+      "empty": "还没有优惠券。去「领券中心」看看",
+      "tap": {"view": "item", "title": "{{item.couponName ?? item.name ?? item.title}}"},
+      "actions": [{"label": "领券中心", "open": "available"}]
+    },
+
+    "available": {
+      "kind": "list",
+      "title": "领券中心",
+      "load": {"tool": "available-coupons", "cache": 60},
+      "items": "data.coupons ?? data.couponList ?? data.list ?? *auto",
+      "row": {
+        "title": "{{item.couponName ?? item.name ?? item.title}}",
+        "subtitle": "{{item.desc ?? item.description ?? item.validDate|strip|trunc:40}}",
+        "badge": "{{item.statusText ?? item.statusName}}"
+      },
+      "empty": "现在没有可以领取的券",
+      "tap": {"view": "item", "title": "{{item.couponName ?? item.name ?? item.title}}"},
+      "actions": [
+        {
+          "label": "一键领取",
+          "confirm": "领取全部可领的优惠券？领券免费，不会下单或扣积分。",
+          "call": {"tool": "auto-bind-coupons"},
+          "message": "{{result.**.message ?? result.**.msg ?? '领取完成'}}"
+        }
+      ]
+    },
+
+    "account": {
+      "kind": "detail",
+      "title": "我的积分",
+      "load": {"tool": "query-my-account", "cache": 300},
+      "fields": [
+        {"label": "可用积分", "value": "{{result.**.availablePoint ?? result.**.availablePoints ?? result.**.currentPoint|num}}"},
+        {"label": "累计积分", "value": "{{result.**.totalPoint ?? result.**.totalPoints|num}}"},
+        {"label": "冻结积分", "value": "{{result.**.frozenPoint ?? result.**.frozenPoints|num}}"},
+        {"label": "即将过期", "value": "{{result.**.expiringPoint ?? result.**.expirePoint ?? result.**.expiringPoints|num}}"},
+        {"label": "过期时间", "value": "{{result.**.expireDate ?? result.**.expireTime|date}}"}
+      ],
+      "actions": [
+        {"label": "积分商城", "open": "mall"},
+        {"label": "原始数据", "view": "result"}
+      ]
+    },
+
+    "mall": {
+      "kind": "list",
+      "title": "积分商城",
+      "load": {
+        "tool": "mall-points-products",
+        "args": {"catRuleIds": "{{params.catRuleIds}}", "pageNo": "{{page}}", "pageSize": 20}
+      },
+      "tabsFrom": {
+        "items": "**.categories ?? **.catRules ?? **.categoryList ?? **.tabs",
+        "label": "{{item.name ?? item.catName ?? item.title}}",
+        "params": {"catRuleIds": "{{item.catRuleIds ?? item.catRuleId ?? item.id}}"}
+      },
+      "page": {"start": 1, "size": 20},
+      "items": "data.products ?? data.productList ?? data.goods ?? data.list ?? *auto",
+      "row": {
+        "title": "{{item.productName ?? item.spuName ?? item.name ?? item.title}}",
+        "subtitle": "{{item.price ?? item.cashPrice|money|prefix:+}}",
+        "value": "{{item.point ?? item.points ?? item.pointPrice|suffix: 积分}}"
+      },
+      "empty": "这个分类下没有商品",
+      "tap": {
+        "open": "mallProduct",
+        "params": {
+          "id": "{{item.spuId ?? item.productId ?? item.id ?? item.code}}",
+          "skuId": "{{item.skuId}}",
+          "name": "{{item.productName ?? item.spuName ?? item.name}}"
+        }
+      }
+    },
+
+    "mallProduct": {
+      "kind": "detail",
+      "title": "{{params.name}}",
+      "load": {
+        "tool": "mall-product-detail",
+        "args": {"spuId": "{{params.id}}", "productId": "{{params.id}}", "id": "{{params.id}}", "skuId": "{{params.skuId}}"}
+      },
+      "sections": [
+        {
+          "fields": [
+            {"label": "商品", "value": "{{result.**.productName ?? result.**.spuName ?? result.**.name ?? params.name}}"},
+            {"label": "所需积分", "value": "{{result.**.point ?? result.**.points ?? result.**.pointPrice}}"},
+            {"label": "加价", "value": "{{result.**.cashPrice ?? result.**.price|money}}"},
+            {"label": "库存", "value": "{{result.**.stock ?? result.**.inventory}}"},
+            {"label": "兑换截止", "value": "{{result.**.endTime ?? result.**.validDate|date}}"}
+          ]
+        },
+        {"title": "说明", "text": "{{result.**.description ?? result.**.desc ?? result.**.detail ?? result.**.rule}}"},
+        {"title": "提示", "text": "这台设备只能浏览积分商城，兑换请在麦当劳 App 里操作。"}
+      ],
+      "actions": [{"label": "原始数据", "view": "result"}]
+    },
+
+    "orders": {
+      "kind": "list",
+      "title": "我的订单",
+      "load": {"tool": "order-list", "args": {"pageNo": "{{page}}", "page": "{{page}}", "pageSize": 10}},
+      "page": {"start": 1, "size": 10},
+      "items": "data.orders ?? data.orderList ?? data.list ?? *auto",
+      "row": {
+        "title": "{{item.storeName ?? item.orderName ?? item.title}}",
+        "subtitle": "{{item.createTime ?? item.orderTime ?? item.createdAt|datetime}}",
+        "value": "{{item.realTotalAmount ?? item.payAmount ?? item.totalAmount ?? item.amount|money}}",
+        "badge": "{{item.orderStatusText ?? item.statusText ?? item.statusName}}"
+      },
+      "empty": "最近没有订单",
+      "tap": {"open": "order", "params": {"orderId": "{{item.orderId ?? item.orderNo ?? item.id}}"}}
+    },
+
+    "order": {
+      "kind": "detail",
+      "title": "订单详情",
+      "load": {"tool": "query-order", "args": {"orderId": "{{params.orderId}}"}},
+      "sections": [
+        {
+          "fields": [
+            {"label": "状态", "value": "{{result.**.orderStatusText ?? result.**.statusText ?? result.**.orderStatus}}"},
+            {"label": "门店", "value": "{{result.**.storeName}}"},
+            {"label": "下单时间", "value": "{{result.**.createTime ?? result.**.orderTime|datetime}}"},
+            {"label": "取餐码", "value": "{{result.**.pickupCode ?? result.**.takeMealCode ?? result.**.mealCode}}"},
+            {"label": "实付", "value": "{{result.**.realTotalAmount ?? result.**.payAmount ?? result.**.totalAmount|money}}"},
+            {"label": "订单号", "value": "{{params.orderId}}"}
+          ]
+        },
+        {
+          "title": "餐品",
+          "items": "**.products ?? **.productList ?? **.items ?? **.meals",
+          "row": {
+            "title": "{{item.name ?? item.productName ?? item.mealName}}",
+            "value": "{{item.quantity ?? item.count ?? item.num|prefix:x}}"
+          }
+        }
+      ],
+      "actions": [{"label": "原始数据", "view": "result"}]
+    },
+
+    "calendar": {
+      "kind": "list",
+      "title": "活动日历",
+      "load": {"tool": "campaign-calendar", "cache": 3600},
+      "items": "data.campaigns ?? data.activities ?? data.list ?? data.calendar ?? *auto",
+      "row": {
+        "title": "{{item.title ?? item.name ?? item.activityName ?? item.campaignName}}",
+        "subtitle": "{{item.date ?? item.startDate ?? item.beginTime ?? item.time}}"
+      },
+      "empty": "本月没有活动",
+      "tap": {"view": "item", "title": "{{item.title ?? item.name ?? item.activityName}}"}
+    }
+  }
+}

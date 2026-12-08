@@ -1,0 +1,15 @@
+# ink-pairs: store screenshots (a game in progress, its home card); the deal comes from the fixed simulator seed.
+tap_id new
+tap_id card 1
+tap_id card 3
+tap_id card 7
+tap_id card 8
+tap_id card 5
+tap_id card 11
+tap_id card 10
+tap_id card 15
+tap_id card 2
+tap_id card 9
+shot s01-table
+tap_id kb
+shot s02-home

@@ -1,0 +1,10 @@
+# ink-lights: store screenshots (a game in progress, its home card); the deal comes from the fixed simulator seed.
+tap_id size 3
+tap_id new
+tap_id cell 7
+tap_id cell 13
+shot s01-5x5-game
+tap_id hint
+shot s02-hint
+tap_id kb
+shot s03-home

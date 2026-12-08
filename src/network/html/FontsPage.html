@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BoBo Reader - Fonts</title>
+    <style>
+      :root {
+        --font-color: #333;
+        --bg: #f5f5f5;
+        --title-color: #2c3e50;
+        --card-bg: #FFF;
+        --label-color: #7f8c8d;
+        --border-color: #eee;
+        --accent-color: rgb(110, 154, 130);
+        --accent-hover-color: #5a8c73;
+        --danger-color: #e74c3c;
+        --danger-hover: #c0392b;
+        --warn-bg: #fff4d6;
+        --warn-color: #7a5800;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --font-color: #f5f5f5;
+          --bg: #333;
+          --title-color: #ecf0f1;
+          --card-bg: #444;
+          --label-color: #bdc3c7;
+          --border-color: #555;
+          --warn-bg: #5a4a1a;
+          --warn-color: #ffe7a3;
+          color-scheme: dark;
+        }
+      }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Oxygen, Ubuntu, "PingFang SC", "Microsoft YaHei", sans-serif;
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 20px;
+        background-color: var(--bg);
+        color: var(--font-color);
+      }
+      h1 {
+        color: var(--title-color);
+        border-bottom: 2px solid var(--accent-color);
+        padding-bottom: 10px;
+      }
+      h2 { color: var(--title-color); margin-top: 0; }
+      h3 { margin: 0 0 4px 0; }
+      .card {
+        background: var(--card-bg);
+        border-radius: 8px;
+        padding: 20px;
+        margin: 15px 0;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      .nav-links {
+        margin: 20px 0;
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .nav-links a {
+        padding: 10px 20px;
+        color: var(--font-color);
+        text-decoration: none;
+        border-radius: 4px;
+      }
+      .nav-links a.active {
+        background-color: var(--accent-color);
+        color: white;
+      }
+      .nav-links a:not(.active):hover {
+        background-color: var(--accent-hover-color);
+        color: white;
+      }
+      .family {
+        border-bottom: 1px solid var(--border-color);
+        padding: 12px 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+      }
+      .family:last-child { border-bottom: none; }
+      .family-info { flex: 1; min-width: 0; }
+      .family-meta { color: var(--label-color); font-size: 0.9em; display: block; margin-top: 2px; }
+      .badge {
+        display: inline-block;
+        font-size: 0.75em;
+        padding: 1px 6px;
+        border-radius: 3px;
+        border: 1px solid var(--accent-color);
+        color: var(--accent-color);
+        margin-left: 6px;
+        vertical-align: middle;
+      }
+      .hint { color: var(--warn-color); background: var(--warn-bg); border-radius: 4px; padding: 4px 8px;
+              font-size: 0.85em; display: inline-block; margin-top: 4px; }
+      .actions { display: flex; gap: 6px; flex-shrink: 0; }
+      .btn {
+        padding: 6px 14px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 0.9em;
+      }
+      .btn:disabled { opacity: 0.5; cursor: default; }
+      .btn-danger { background: var(--danger-color); color: white; }
+      .btn-danger:hover { background: var(--danger-hover); }
+      .btn-primary { background: var(--accent-color); color: white; }
+      .btn-primary:hover { background: var(--accent-hover-color); }
+      .btn-plain { background: transparent; color: var(--font-color); border: 1px solid var(--border-color); }
+      .drop {
+        border: 2px dashed var(--border-color);
+        border-radius: 8px;
+        padding: 18px;
+        text-align: center;
+        color: var(--label-color);
+      }
+      .drop.over { border-color: var(--accent-color); color: var(--accent-color); }
+      .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+      select {
+        padding: 6px 10px;
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        background: var(--bg);
+        color: var(--font-color);
+      }
+      .queue { margin-top: 12px; }
+      .item { padding: 8px 0; border-bottom: 1px solid var(--border-color); }
+      .item:last-child { border-bottom: none; }
+      .bar { height: 6px; background: var(--border-color); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+      .bar > i { display: block; height: 100%; width: 0; background: var(--accent-color); transition: width .2s; }
+      .ok { color: #2e7d32; }
+      .err { color: var(--danger-color); }
+      .empty { color: var(--label-color); text-align: center; padding: 20px; }
+      .muted { color: var(--label-color); font-size: 0.9em; }
+    </style>
+  </head>
+  <body>
+    <h1><svg width="48" height="48" viewBox="0 0 100 100" style="vertical-align:middle;margin-right:10px" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#1E1E1C"/><g transform="translate(19 25) scale(.5)"><path d="M0,48V18A18,18 0 0 1 36,18V48Z" fill="#FF5A1F"/><path d="M0,52H36V82A18,18 0 0 1 0,82ZM6,58V82A12,12 0 0 0 30,82V58Z" fill="#fff" fill-rule="evenodd"/><path d="M50,0H94A30,30 0 0 1 94,60H50ZM50,40H94A30,30 0 0 1 94,100H50ZM76,20V40H94A10,10 0 0 0 94,20ZM76,60V80H94A10,10 0 0 0 94,60Z" fill="#fff"/></g></svg>BoBo Reader</h1>
+
+    <div class="nav-links">
+      <a href="/">Home</a>
+      <a href="/files">File Manager</a>
+      <a href="/settings">Settings</a>
+      <a href="/fonts" class="active">Fonts</a>
+    </div>
+
+    <div class="card">
+      <h2 data-t="upload">Upload fonts</h2>
+      <p class="muted" data-t="uploadHint"></p>
+      <div class="drop" id="drop">
+        <p data-t="dropHere"></p>
+        <input type="file" id="fontFiles" accept=".ttf,.otf,.cpfont,font/ttf,font/otf" multiple />
+      </div>
+      <div class="row">
+        <label for="target" data-t="target"></label>
+        <select id="target"></select>
+        <button class="btn btn-primary" id="uploadBtn" data-t="uploadBtn" disabled>Upload</button>
+      </div>
+      <div class="queue" id="queue"></div>
+    </div>
+
+    <div class="card">
+      <h2 data-t="installed">Installed fonts</h2>
+      <p class="muted" id="space"></p>
+      <div id="families"><p class="empty">…</p></div>
+      <div id="unsupported"></div>
+    </div>
+
+  <script>
+    const T = {
+      en: {
+        upload: 'Upload fonts',
+        uploadHint: 'TrueType fonts (.ttf, or .otf with TrueType outlines), any file name including Chinese. Each file is checked on the device, then its Chinese coverage is shown. CFF (PostScript-outline) OpenType fonts are not supported yet.',
+        dropHere: 'Drop font files here or choose them:',
+        target: 'Install as',
+        newFamily: 'New family (from the file name)',
+        addTo: 'Add to: ',
+        uploadBtn: 'Upload',
+        installed: 'Installed fonts',
+        loading: 'Loading…',
+        none: 'No fonts installed',
+        loadFailed: 'Failed to load the font list',
+        free: 'Free on the SD card: ',
+        builtin: 'Built-in',
+        builtinMeta: 'System and default reading font',
+        system: 'System font',
+        reading: 'Reading',
+        rename: 'Rename',
+        del: 'Delete',
+        renameAsk: 'Name shown on the device (empty: the folder name):',
+        delAsk: 'Delete font "{0}"?',
+        delSystemAsk: '"{0}" is the system font. Without it the device asks you to download it again. Delete anyway?',
+        deleted: 'Deleted "{0}".',
+        delFailed: 'Could not delete "{0}".',
+        renameFailed: 'Could not rename.',
+        hanzi: '{0} hanzi',
+        gb2312: 'GB2312 {0}%',
+        latinOnly: 'Few Chinese characters: better used as the Latin (西文) font (device: Settings › Reading › Latin font).',
+        waiting: 'Waiting',
+        uploading: 'Uploading {0}%',
+        checking: 'Checking on the device…',
+        done: 'Installed in "{0}"',
+        unsupportedTitle: 'Not listed on the device',
+        unsupportedCff: 'CFF fonts are not supported yet: {0}. Convert to TrueType (e.g. fontTools otf2ttf) and upload the .ttf.',
+        err: {
+          type: 'Only .ttf, .otf or .cpfont files can be uploaded.',
+          cff: 'CFF fonts are not supported yet (OpenType with PostScript outlines). Convert it to TrueType (.ttf) first.',
+          ttc: 'Font collections (.ttc) are not supported. Extract a single .ttf first.',
+          format: 'Not a TrueType font file.',
+          space: 'Not enough free space on the SD card.',
+          memory: 'The device is out of memory. Restart it and try again.',
+          name: 'Invalid file name.',
+          full: 'Too many font families on the card.',
+          aborted: 'Upload cancelled.',
+          sd: 'Could not write to the SD card.',
+          net: 'Connection lost.'
+        }
+      },
+      zh: {
+        upload: '上传字体',
+        uploadHint: '支持 TrueType 字体（.ttf，或 TrueType 轮廓的 .otf），文件名可以是中文。设备会逐个校验文件，并显示它覆盖的汉字。暂不支持 CFF（PostScript 轮廓）的 OpenType 字体。',
+        dropHere: '把字体文件拖到这里，或者选择文件：',
+        target: '安装为',
+        newFamily: '新字体（按文件名）',
+        addTo: '加入：',
+        uploadBtn: '上传',
+        installed: '已安装的字体',
+        loading: '加载中…',
+        none: '还没有安装字体',
+        loadFailed: '无法读取字体列表',
+        free: 'SD 卡剩余空间：',
+        builtin: '内置',
+        builtinMeta: '系统与默认阅读字体',
+        system: '系统字库',
+        reading: '正在阅读',
+        rename: '重命名',
+        del: '删除',
+        renameAsk: '设备上显示的名称（留空则显示文件夹名）：',
+        delAsk: '删除字体“{0}”？',
+        delSystemAsk: '“{0}”是系统字库，删除后设备会要求重新下载。仍要删除吗？',
+        deleted: '已删除“{0}”。',
+        delFailed: '无法删除“{0}”。',
+        renameFailed: '重命名失败。',
+        hanzi: '{0} 个汉字',
+        gb2312: 'GB2312 {0}%',
+        latinOnly: '汉字较少，建议作为西文字体使用（设备上：设置 › 阅读 › 西文字体）。',
+        waiting: '等待中',
+        uploading: '上传中 {0}%',
+        checking: '设备正在校验…',
+        done: '已安装到“{0}”',
+        unsupportedTitle: '设备上不会列出的文件',
+        unsupportedCff: '暂不支持 CFF 字体：{0}。请先转换为 TrueType（如 fontTools 的 otf2ttf）再上传 .ttf。',
+        err: {
+          type: '只能上传 .ttf、.otf 或 .cpfont 文件。',
+          cff: '暂不支持 CFF 字体（PostScript 轮廓的 OpenType）。请先转换为 TrueType（.ttf）再上传。',
+          ttc: '暂不支持字体集（.ttc），请先拆出单个 .ttf。',
+          format: '不是 TrueType 字体文件。',
+          space: 'SD 卡空间不足。',
+          memory: '设备内存不足，请重启后再试。',
+          name: '文件名无效。',
+          full: 'SD 卡上的字体太多了。',
+          aborted: '上传已取消。',
+          sd: '无法写入 SD 卡。',
+          net: '连接中断。'
+        }
+      },
+      tw: {
+        upload: '上傳字型',
+        uploadHint: '支援 TrueType 字型（.ttf，或 TrueType 輪廓的 .otf），檔名可以是中文。裝置會逐一校驗檔案，並顯示它涵蓋的漢字。暫不支援 CFF（PostScript 輪廓）的 OpenType 字型。',
+        dropHere: '把字型檔案拖到這裡，或者選擇檔案：',
+        target: '安裝為',
+        newFamily: '新字型（依檔名）',
+        addTo: '加入：',
+        uploadBtn: '上傳',
+        installed: '已安裝的字型',
+        loading: '載入中…',
+        none: '還沒有安裝字型',
+        loadFailed: '無法讀取字型清單',
+        free: 'SD 卡剩餘空間：',
+        builtin: '內建',
+        builtinMeta: '系統與預設閱讀字型',
+        system: '系統字庫',
+        reading: '正在閱讀',
+        rename: '重新命名',
+        del: '刪除',
+        renameAsk: '裝置上顯示的名稱（留空則顯示資料夾名）：',
+        delAsk: '刪除字型「{0}」？',
+        delSystemAsk: '「{0}」是系統字庫，刪除後裝置會要求重新下載。仍要刪除嗎？',
+        deleted: '已刪除「{0}」。',
+        delFailed: '無法刪除「{0}」。',
+        renameFailed: '重新命名失敗。',
+        hanzi: '{0} 個漢字',
+        gb2312: 'GB2312 {0}%',
+        latinOnly: '漢字較少，建議作為西文字型使用（裝置上：設定 › 閱讀 › 西文字型）。',
+        waiting: '等待中',
+        uploading: '上傳中 {0}%',
+        checking: '裝置正在校驗…',
+        done: '已安裝到「{0}」',
+        unsupportedTitle: '裝置上不會列出的檔案',
+        unsupportedCff: '暫不支援 CFF 字型：{0}。請先轉換為 TrueType（如 fontTools 的 otf2ttf）再上傳 .ttf。',
+        err: {
+          type: '只能上傳 .ttf、.otf 或 .cpfont 檔案。',
+          cff: '暫不支援 CFF 字型（PostScript 輪廓的 OpenType）。請先轉換為 TrueType（.ttf）再上傳。',
+          ttc: '暫不支援字型集（.ttc），請先拆出單一 .ttf。',
+          format: '不是 TrueType 字型檔案。',
+          space: 'SD 卡空間不足。',
+          memory: '裝置記憶體不足，請重新啟動後再試。',
+          name: '檔名無效。',
+          full: 'SD 卡上的字型太多了。',
+          aborted: '上傳已取消。',
+          sd: '無法寫入 SD 卡。',
+          net: '連線中斷。'
+        }
+      }
+    };
+    const lang = (navigator.language || 'en').toLowerCase();
+    const L = lang.startsWith('zh') ? (/(tw|hk|mo|hant)/.test(lang) ? T.tw : T.zh) : T.en;
+    const fmt = (s, ...a) => s.replace(/\{(\d)\}/g, (_, i) => a[i]);
+    for (const el of document.querySelectorAll('[data-t]')) el.textContent = L[el.dataset.t];
+
+    function formatSize(bytes) {
+      if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(1) + ' GB';
+      if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
+      if (bytes >= 1024) return (bytes / 1024).toFixed(0) + ' KB';
+      return bytes + ' B';
+    }
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
+    function coverageText(c) {
+      if (!c) return '';
+      return fmt(L.hanzi, c.hanzi) + ' · ' + fmt(L.gb2312, c.gb2312);
+    }
+
+    let families = [];
+
+    // Rows are built with DOM APIs and textContent: names on the card can hold
+    // any character and must not reach innerHTML or inline handlers.
+    async function loadFonts() {
+      const box = document.getElementById('families');
+      const target = document.getElementById('target');
+      try {
+        const res = await fetch('/api/fonts');
+        const data = await res.json();
+        families = data.families || [];
+        document.getElementById('space').textContent =
+          data.freeBytes ? L.free + formatSize(data.freeBytes) : '';
+        box.replaceChildren();
+        const user = families.filter(f => !f.builtin);
+        if (families.length === 0) box.appendChild(el('p', 'empty', L.none));
+        for (const f of families) {
+          const row = el('div', 'family');
+          const info = el('div', 'family-info');
+          const h3 = el('h3', '', f.displayName || f.name);
+          if (f.builtin) h3.appendChild(el('span', 'badge', L.builtin));
+          if (f.system) h3.appendChild(el('span', 'badge', L.system));
+          if (data.readerFamily === f.name) h3.appendChild(el('span', 'badge', L.reading));
+          info.appendChild(h3);
+          const parts = [];
+          if (f.builtin) {
+            parts.push(L.builtinMeta);
+          } else {
+            if (f.displayName && f.displayName !== f.name) parts.push(f.name);
+            if (f.sizes && f.sizes.length) parts.push(f.sizes.join(', ') + 'pt');
+            parts.push((f.files || []).map(x => formatSize(x.size)).join(' + '));
+            if (f.coverage) parts.push(coverageText(f.coverage));
+          }
+          info.appendChild(el('span', 'family-meta', parts.filter(Boolean).join(' · ')));
+          if (f.coverage && f.coverage.latinOnly) info.appendChild(el('span', 'hint', L.latinOnly));
+          row.appendChild(info);
+          if (!f.builtin) {
+            const actions = el('div', 'actions');
+            const rename = el('button', 'btn btn-plain', L.rename);
+            rename.addEventListener('click', () => renameFamily(f));
+            const del = el('button', 'btn btn-danger', L.del);
+            del.addEventListener('click', () => deleteFamily(f));
+            actions.appendChild(rename);
+            actions.appendChild(del);
+            row.appendChild(actions);
+          }
+          box.appendChild(row);
+        }
+        const bad = document.getElementById('unsupported');
+        bad.replaceChildren();
+        if (data.unsupported && data.unsupported.length) {
+          bad.appendChild(el('h3', '', L.unsupportedTitle));
+          for (const u of data.unsupported) {
+            bad.appendChild(el('p', 'hint', fmt(L.unsupportedCff, u.path)));
+          }
+        }
+        const keep = target.value;
+        target.replaceChildren();
+        const opt = el('option', '', L.newFamily);
+        opt.value = '';
+        target.appendChild(opt);
+        for (const f of user) {
+          const o = el('option', '', L.addTo + (f.displayName || f.name));
+          o.value = f.name;
+          target.appendChild(o);
+        }
+        target.value = user.some(f => f.name === keep) ? keep : '';
+      } catch (e) {
+        box.replaceChildren(el('p', 'empty', L.loadFailed));
+      }
+    }
+
+    async function renameFamily(f) {
+      const name = prompt(L.renameAsk, f.displayName && f.displayName !== f.name ? f.displayName : '');
+      if (name === null) return;
+      try {
+        const res = await fetch('/api/fonts/rename', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({family: f.name, displayName: name})
+        });
+        if (!res.ok) alert(L.renameFailed);
+      } catch (e) {
+        alert(L.renameFailed);
+      }
+      await loadFonts();
+    }
+
+    async function deleteFamily(f) {
+      const label = f.displayName || f.name;
+      if (!confirm(fmt(f.system ? L.delSystemAsk : L.delAsk, label))) return;
+      try {
+        const res = await fetch('/api/fonts/delete', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({family: f.name})
+        });
+        if (!res.ok) alert(fmt(L.delFailed, label));
+      } catch (e) {
+        alert(fmt(L.delFailed, label));
+      }
+      await loadFonts();
+    }
+
+    // --- Upload ---
+    let picked = [];
+    const input = document.getElementById('fontFiles');
+    const btn = document.getElementById('uploadBtn');
+    const queue = document.getElementById('queue');
+    const drop = document.getElementById('drop');
+
+    function pick(list) {
+      picked = Array.from(list);
+      queue.replaceChildren();
+      for (const file of picked) {
+        const item = el('div', 'item');
+        item.appendChild(el('div', '', file.name + ' · ' + formatSize(file.size)));
+        const status = el('div', 'muted', L.waiting);
+        const bar = el('div', 'bar');
+        bar.appendChild(el('i'));
+        item.appendChild(status);
+        item.appendChild(bar);
+        queue.appendChild(item);
+        file._status = status;
+        file._bar = bar.firstChild;
+      }
+      btn.disabled = picked.length === 0;
+    }
+    input.addEventListener('change', () => pick(input.files));
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', e => {
+      e.preventDefault();
+      drop.classList.remove('over');
+      pick(e.dataTransfer.files);
+    });
+
+    // CFF and collections are refused before a single byte is sent.
+    async function sniff(file) {
+      if (/\.cpfont$/i.test(file.name)) return null;
+      if (/\.(ttc|otc)$/i.test(file.name)) return 'ttc';
+      if (!/\.(ttf|otf)$/i.test(file.name)) return 'type';
+      const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+      const tag = String.fromCharCode(...head);
+      if (tag === 'OTTO') return 'cff';
+      if (tag === 'ttcf') return 'ttc';
+      if (!(tag === 'true' || (head[0] === 0 && head[1] === 1 && head[2] === 0 && head[3] === 0))) return 'format';
+      return null;
+    }
+
+    function send(file, family) {
+      return new Promise(resolve => {
+        let url = '/api/fonts/upload?name=' + encodeURIComponent(file.name) + '&size=' + file.size;
+        if (family) url += '&family=' + encodeURIComponent(family);
+        const form = new FormData();
+        form.append('file', file, file.name);
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', url);
+        xhr.upload.onprogress = e => {
+          if (!e.lengthComputable) return;
+          const pct = Math.floor(e.loaded * 100 / e.total);
+          file._bar.style.width = pct + '%';
+          file._status.textContent = pct < 100 ? fmt(L.uploading, pct) : L.checking;
+        };
+        xhr.onload = () => {
+          let data = {};
+          try { data = JSON.parse(xhr.responseText); } catch (e) {}
+          resolve(data.ok ? data : {ok: false, error: data.error || 'sd'});
+        };
+        xhr.onerror = () => resolve({ok: false, error: 'net'});
+        xhr.send(form);
+      });
+    }
+
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      input.disabled = true;
+      const family = document.getElementById('target').value;
+      for (const file of picked) {
+        const local = await sniff(file);
+        const result = local ? {ok: false, error: local} : await send(file, family);
+        if (result.ok) {
+          file._bar.style.width = '100%';
+          file._status.className = 'ok';
+          let text = fmt(L.done, result.displayName || result.family);
+          if (result.coverage) text += ' · ' + coverageText(result.coverage);
+          file._status.textContent = text;
+          if (result.coverage && result.coverage.latinOnly) {
+            file._status.parentNode.appendChild(el('span', 'hint', L.latinOnly));
+          }
+        } else {
+          file._status.className = 'err';
+          file._status.textContent = L.err[result.error] || L.err.sd;
+        }
+      }
+      input.disabled = false;
+      input.value = '';
+      picked = [];
+      await loadFonts();
+    });
+
+    document.querySelector('#families .empty').textContent = L.loading;
+    loadFonts();
+  </script>
+  </body>
+</html>

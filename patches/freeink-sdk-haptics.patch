@@ -1,0 +1,1958 @@
+diff --git a/libs/hardware/BoardMetalioPlus/include/MetalioPlusBoard.h b/libs/hardware/BoardMetalioPlus/include/MetalioPlusBoard.h
+--- a/libs/hardware/BoardMetalioPlus/include/MetalioPlusBoard.h
++++ b/libs/hardware/BoardMetalioPlus/include/MetalioPlusBoard.h
+@@ -24,7 +24,7 @@
+ // --- ESP32-S31 GPIOs ---------------------------------------------------------
+ #define MPLUS_I2C_SDA 0
+ #define MPLUS_I2C_SCL 1
+-#define MPLUS_I2C_HZ 100000  // BQ27220 clock-stretches; the factory firmware runs 100 kHz
++#define MPLUS_I2C_HZ 100000     // BQ27220 clock-stretches; the factory firmware runs 100 kHz
+ #define MPLUS_IOEXP_INT_GPIO 2  // TCA9555 INT, wire-ANDed with SC7A20H INT1 (open drain, low)
+ #define MPLUS_EPD_XSTL_GPIO 4
+ #define MPLUS_TOUCH_INT_GPIO 5
+@@ -70,13 +70,13 @@
+ #define MPLUS_IO_PA_EN 4       // NS4150B speaker amp, active high
+ #define MPLUS_IO_CAM_SCR_EN 5  // screen/camera rail, active high
+ #define MPLUS_IO_TPS_PWR_GOOD 7
+-#define MPLUS_IO_VOL_UP 8       // active low
+-#define MPLUS_IO_VOL_DOWN 9     // active low
+-#define MPLUS_IO_TP_RST 10      // touch reset / power, active high
+-#define MPLUS_IO_PWR_PULSE 11   // power-IC shutdown pulse
+-#define MPLUS_IO_VOUT_EN 12     // BT + amp + frontlight driver rail, active high
+-#define MPLUS_IO_RTC_INT 14     // PCF8563 INT, active low
+-#define MPLUS_IO_POWER_KEY 15   // active low
++#define MPLUS_IO_VOL_UP 8      // active low
++#define MPLUS_IO_VOL_DOWN 9    // active low
++#define MPLUS_IO_TP_RST 10     // touch reset / power, active high
++#define MPLUS_IO_PWR_PULSE 11  // power-IC shutdown pulse
++#define MPLUS_IO_VOUT_EN 12    // BT + amp + frontlight driver rail, active high
++#define MPLUS_IO_RTC_INT 14    // PCF8563 INT, active low
++#define MPLUS_IO_POWER_KEY 15  // active low
+ 
+ #define MPLUS_KEY_VOL_UP (1u << 0)
+ #define MPLUS_KEY_VOL_DOWN (1u << 1)
+@@ -115,7 +115,9 @@
+ 
+ // --- Board functions ---------------------------------------------------------
+ void mplus_touch_reset(void);
+-void mplus_set_motor(bool on);
++// Confirms the latch write; false leaves the hardware state unknown.
++// Task context only; bounded lock wait and I2C transaction, safe for timer tasks.
++bool mplus_set_motor(bool on);
+ void mplus_set_amplifier(bool on);
+ void mplus_set_usb_drive_path(bool usbDrive);
+ // Gate the rails that sleep cuts (screen/camera P0.5, then BT/amp/frontlight P1.4).
+diff --git a/libs/hardware/BoardMetalioPlus/src/MetalioPlusBoard.cpp b/libs/hardware/BoardMetalioPlus/src/MetalioPlusBoard.cpp
+--- a/libs/hardware/BoardMetalioPlus/src/MetalioPlusBoard.cpp
++++ b/libs/hardware/BoardMetalioPlus/src/MetalioPlusBoard.cpp
+@@ -2,8 +2,8 @@
+ 
+ #include <Wire.h>
+ #include <driver/gpio.h>
++#include <driver/i2c_master.h>
+ #include <esp32-hal-i2c.h>
+-#include <driver/i2c_master.h>
+ #include <esp_log.h>
+ #include <esp_rom_sys.h>
+ #include <freertos/FreeRTOS.h>
+@@ -24,9 +24,8 @@
+ constexpr uint8_t bitOf(uint8_t io) { return static_cast<uint8_t>(1u << (io & 7u)); }
+ constexpr uint8_t portOf(uint8_t io) { return static_cast<uint8_t>(io >> 3); }
+ 
+-constexpr uint8_t P0_OUTPUTS = bitOf(MPLUS_IO_TPS_VCOM_CTRL) | bitOf(MPLUS_IO_TPS_PWRUP) |
+-                               bitOf(MPLUS_IO_TPS_WAKEUP) | bitOf(MPLUS_IO_MOTOR) | bitOf(MPLUS_IO_PA_EN) |
+-                               bitOf(MPLUS_IO_CAM_SCR_EN);
++constexpr uint8_t P0_OUTPUTS = bitOf(MPLUS_IO_TPS_VCOM_CTRL) | bitOf(MPLUS_IO_TPS_PWRUP) | bitOf(MPLUS_IO_TPS_WAKEUP) |
++                               bitOf(MPLUS_IO_MOTOR) | bitOf(MPLUS_IO_PA_EN) | bitOf(MPLUS_IO_CAM_SCR_EN);
+ constexpr uint8_t P1_OUTPUTS = bitOf(MPLUS_IO_TP_RST) | bitOf(MPLUS_IO_PWR_PULSE) | bitOf(MPLUS_IO_VOUT_EN);
+ constexpr uint8_t P1_KEYS = bitOf(MPLUS_IO_VOL_UP) | bitOf(MPLUS_IO_VOL_DOWN) | bitOf(MPLUS_IO_POWER_KEY);
+ 
+@@ -37,21 +36,29 @@
+ SemaphoreHandle_t g_irqSem = nullptr;
+ std::atomic<bool> g_ready{false};
+ uint8_t g_out[2] = {bitOf(MPLUS_IO_CAM_SCR_EN), bitOf(MPLUS_IO_TP_RST) | bitOf(MPLUS_IO_VOUT_EN)};
++// Desired latches are not proof of the device state after a failed transfer.
++bool g_outDirty[2] = {true, true};
+ 
+ // Generous per-transaction timeout: the BQ27220 on this bus may stretch SCL for ms.
+ constexpr int I2C_TIMEOUT_MS = 50;
+ 
+ const gpio_num_t kHeldPins[] = {
+-    GPIO_NUM_8,  GPIO_NUM_9,  GPIO_NUM_10, GPIO_NUM_11, GPIO_NUM_12, GPIO_NUM_13, GPIO_NUM_14, GPIO_NUM_15,
+-    GPIO_NUM_16, GPIO_NUM_17, GPIO_NUM_18, GPIO_NUM_19, GPIO_NUM_4,  GPIO_NUM_35, GPIO_NUM_40, GPIO_NUM_37,
+-    GPIO_NUM_20, GPIO_NUM_21, GPIO_NUM_22, GPIO_NUM_23, GPIO_NUM_24, GPIO_NUM_25, GPIO_NUM_0,  GPIO_NUM_1,
+-    GPIO_NUM_6,  GPIO_NUM_7,
++    GPIO_NUM_8,  GPIO_NUM_9,  GPIO_NUM_10, GPIO_NUM_11, GPIO_NUM_12, GPIO_NUM_13, GPIO_NUM_14, GPIO_NUM_15, GPIO_NUM_16,
++    GPIO_NUM_17, GPIO_NUM_18, GPIO_NUM_19, GPIO_NUM_4,  GPIO_NUM_35, GPIO_NUM_40, GPIO_NUM_37, GPIO_NUM_20, GPIO_NUM_21,
++    GPIO_NUM_22, GPIO_NUM_23, GPIO_NUM_24, GPIO_NUM_25, GPIO_NUM_0,  GPIO_NUM_1,  GPIO_NUM_6,  GPIO_NUM_7,
+ };
+ 
+ class IoLock {
+  public:
+-  IoLock() { xSemaphoreTakeRecursive(g_ioLock, portMAX_DELAY); }
+-  ~IoLock() { xSemaphoreGiveRecursive(g_ioLock); }
++  explicit IoLock(TickType_t timeout = portMAX_DELAY)
++      : locked_(g_ioLock && xSemaphoreTakeRecursive(g_ioLock, timeout) == pdTRUE) {}
++  ~IoLock() {
++    if (locked_) xSemaphoreGiveRecursive(g_ioLock);
++  }
++  explicit operator bool() const { return locked_; }
++
++ private:
++  bool locked_;
+ };
+ 
+ esp_err_t tcaWrite(uint8_t reg, uint8_t value) {
+@@ -63,7 +70,18 @@
+   return i2c_master_transmit_receive(g_tca, &reg, 1, value, 1, I2C_TIMEOUT_MS);
+ }
+ 
+-esp_err_t writeLatch(uint8_t port) { return tcaWrite(REG_OUTPUT + port, g_out[port]); }
++esp_err_t writeLatch(uint8_t port) {
++  const esp_err_t result = tcaWrite(REG_OUTPUT + port, g_out[port]);
++  g_outDirty[port] = result != ESP_OK;
++  return result;
++}
++
++bool updateLatch(uint8_t port, uint8_t mask, uint8_t bits) {
++  const uint8_t prev = g_out[port];
++  g_out[port] = static_cast<uint8_t>((prev & ~mask) | (bits & mask));
++  if (g_out[port] == prev && !g_outDirty[port]) return true;
++  return writeLatch(port) == ESP_OK;
++}
+ 
+ // A peripheral that lost power mid-transfer can hold SDA low; clock it free
+ // before the controller claims the pins.
+@@ -143,6 +161,11 @@
+ 
+   if (!g_ioLock) g_ioLock = xSemaphoreCreateRecursiveMutex();
+   if (!g_irqSem) g_irqSem = xSemaphoreCreateBinary();
++  if (!g_ioLock || !g_irqSem) {
++    ESP_LOGE(TAG, "board synchronization allocation failed");
++    starting = false;
++    return false;
++  }
+ 
+   recoverBus();
+   if (!Wire.begin(MPLUS_I2C_SDA, MPLUS_I2C_SCL, MPLUS_I2C_HZ)) {
+@@ -216,20 +239,13 @@
+ bool mplus_io_set(uint8_t io, bool high) {
+   if (!g_ready.load() || io > 15) return false;
+   IoLock lock;
+-  const uint8_t port = portOf(io);
+-  const uint8_t prev = g_out[port];
+-  g_out[port] = high ? (prev | bitOf(io)) : (prev & ~bitOf(io));
+-  if (g_out[port] == prev) return true;
+-  return writeLatch(port) == ESP_OK;
++  return lock && updateLatch(portOf(io), bitOf(io), high ? bitOf(io) : 0);
+ }
+ 
+ bool mplus_io_p0_update(uint8_t mask, uint8_t bits) {
+   if (!g_ready.load()) return false;
+   IoLock lock;
+-  const uint8_t prev = g_out[0];
+-  g_out[0] = static_cast<uint8_t>((prev & ~mask) | (bits & mask));
+-  if (g_out[0] == prev) return true;
+-  return writeLatch(0) == ESP_OK;
++  return lock && updateLatch(0, mask, bits);
+ }
+ 
+ bool mplus_io_read_port(uint8_t port, uint8_t* value) {
+@@ -286,7 +302,12 @@
+   vTaskDelay(pdMS_TO_TICKS(300));
+ }
+ 
+-void mplus_set_motor(bool on) { mplus_io_set(MPLUS_IO_MOTOR, on); }
++bool mplus_set_motor(bool on) {
++  if (!g_ready.load()) return false;
++  // The shared timer task must not wait indefinitely behind panel/rail users.
++  IoLock lock(0);
++  return lock && updateLatch(0, bitOf(MPLUS_IO_MOTOR), on ? bitOf(MPLUS_IO_MOTOR) : 0);
++}
+ 
+ void mplus_set_amplifier(bool on) { mplus_io_set(MPLUS_IO_PA_EN, on); }
+ 
+diff --git a/libs/hardware/HapticManager/include/HapticManager.h b/libs/hardware/HapticManager/include/HapticManager.h
+--- a/libs/hardware/HapticManager/include/HapticManager.h
++++ b/libs/hardware/HapticManager/include/HapticManager.h
+@@ -6,7 +6,8 @@
+ namespace freeink {
+ 
+ // One owner for the board's vibration motor. All calls are task-context only.
+-// Playback uses a timer task: no update() loop and no delay() in pulse/play.
++// A timer task advances patterns; S3 also gates PWM OFF from an IRAM deadline.
++// No update() loop and no delay() in pulse/play.
+ // InputManager and UI code never trigger this manager automatically.
+ class HapticManager {
+  public:
+@@ -22,22 +23,38 @@
+   HapticManager& operator=(const HapticManager&) = delete;
+ 
+   bool supported() const;  // capability compiled in and active board has a motor
+-  bool begin();           // attach output, initially silent; timer/PWM errors are retryable
+-  bool present() const;   // successfully initialized
+-  void end();             // stop and release PWM; begin() can attach again
++  bool begin();            // attach output, initially silent; timer/PWM errors are retryable
++  bool present() const;    // initialized and no unconfirmed OFF fault
++  void end();              // stop and release PWM; begin() can attach again
+ 
+   // Requires begin() and enabled(). A successful request replaces playback.
+   // Patterns are copied, so stack arrays are safe. Invalid requests (null/empty,
+   // >32 steps, zero-duration step, zero repeats) leave current playback intact.
+   bool pulse(uint32_t durationMs = kDefaultPulseMs, uint8_t intensity = 255);
+   bool play(const Step* steps, size_t count, uint16_t repeats = 1);
++  // OFF failure cancels playback, retries up to 3 times asynchronously, then
++  // latches a fault. No ON is accepted until OFF is confirmed. stop()/begin()
++  // can explicitly retry recovery; end() does not cancel pending OFF retries.
+   void stop();
+-  bool isPlaying() const;  // true during pauses too
++  bool isPlaying() const;  // true during pauses; false is not proof of hardware OFF
+ 
+   void setEnabled(bool enabled);  // disabling stops; enabling does not resume
+   bool enabled() const;
+   void setIntensity(uint8_t intensity);  // master gain 0..255, applies immediately
+   uint8_t intensity() const;
++
++  struct Diagnostics {
++    uint32_t cutoffs = 0;
++    uint32_t maxCutoffLateUs = 0;
++    uint32_t lateCallbacks = 0;
++    uint32_t maxCallbackLateUs = 0;
++    uint32_t outputFailures = 0;
++    uint32_t busyDrops = 0;
++    bool offPending = false;
++  };
++  // Optional task-context snapshot, at most every 5s while playback is idle.
++  // Returns false rather than waiting; the consumer logs only after return.
++  bool diagnostics(Diagnostics& out);
+ 
+  private:
+   HapticManager() = default;
+diff --git a/libs/hardware/HapticManager/src/HapticCutoff.cpp b/libs/hardware/HapticManager/src/HapticCutoff.cpp
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/src/HapticCutoff.cpp
+@@ -0,0 +1,151 @@
++#include <BoardConfig.h>
++
++#if FREEINK_CAP_HAPTIC && CONFIG_IDF_TARGET_ESP32S3
++#include "HapticCutoff.h"
++
++// The prebuilt S3 core has neither esp_timer ISR dispatch nor cache-safe
++// GPTimer interrupts. Reserve TG0/T1 through the legacy driver so the interrupt
++// can explicitly be IRAM-safe. Do not mix this backend with the GPTimer driver.
++#pragma GCC diagnostic push
++#pragma GCC diagnostic ignored "-Wcpp"
++#include <driver/timer.h>
++#pragma GCC diagnostic pop
++#include <esp_attr.h>
++#include <esp_intr_alloc.h>
++#include <esp_rom_gpio.h>
++#include <esp_timer.h>
++#include <freertos/FreeRTOS.h>
++#include <hal/gpio_ll.h>
++#include <hal/timer_ll.h>
++#include <soc/gpio_sig_map.h>
++
++namespace freeink::haptic_cutoff {
++namespace {
++constexpr auto kGroup = TIMER_GROUP_0;
++constexpr auto kTimer = TIMER_1;
++constexpr uint32_t kEvent = TIMER_LL_EVENT_ALARM(kTimer);
++struct Cutoff {
++  portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
++  timer_isr_handle_t interrupt = nullptr;
++  int64_t deadline = 0;
++  uint32_t pwmRoute = 0;
++  uint32_t generation = 0;
++  uint32_t cutoffs = 0;
++  uint32_t maxLateUs = 0;
++  uint8_t pin = 0;
++  uint8_t inactive = 0;
++  bool configured = false;
++  bool ready = false;
++};
++// Neither the ISR nor its context may depend on the flash/PSRAM cache.
++DRAM_ATTR Cutoff gate;
++
++void IRAM_ATTR disconnectLocked() {
++  gpio_ll_set_level(&GPIO, gate.pin, gate.inactive);
++  esp_rom_gpio_connect_out_signal(gate.pin, SIG_GPIO_OUT_IDX, false, false);
++}
++
++void IRAM_ATTR disarmLocked() {
++  auto* hw = TIMER_LL_GET_HW(kGroup);
++  timer_ll_enable_counter(hw, kTimer, false);
++  timer_ll_enable_alarm(hw, kTimer, false);
++  timer_ll_clear_intr_status(hw, kEvent);
++  gate.deadline = 0;
++}
++
++void IRAM_ATTR deadlineIsr(void*) {
++  portENTER_CRITICAL_ISR(&gate.mux);
++  auto* hw = TIMER_LL_GET_HW(kGroup);
++  // A stopped/replaced alarm can already be pending on this CPU. Only an
++  // uncleared peripheral event belongs to the currently armed deadline.
++  if (timer_ll_get_intr_status(hw) & kEvent) {
++    disconnectLocked();
++    const int64_t late = esp_timer_get_time() - gate.deadline;
++    ++gate.cutoffs;
++    const uint32_t bounded = late <= 0 ? 0 : (late > UINT32_MAX ? UINT32_MAX : uint32_t(late));
++    if (bounded > gate.maxLateUs) gate.maxLateUs = bounded;
++    disarmLocked();
++  }
++  portEXIT_CRITICAL_ISR(&gate.mux);
++}
++}  // namespace
++
++bool begin(uint8_t pin, bool activeHigh) {
++  // Called after LEDC attachment, with its initial inactive duty. Capture the
++  // route once; subsequent OFF writes deliberately do not detach PWM ownership.
++  portENTER_CRITICAL(&gate.mux);
++  gate.pin = pin;
++  gate.inactive = activeHigh ? 0 : 1;
++  gate.pwmRoute = GPIO.func_out_sel_cfg[pin].val;
++  gate.configured = true;
++  disconnectLocked();
++  portEXIT_CRITICAL(&gate.mux);
++  if (gate.ready) return true;
++
++  timer_config_t config{};
++  config.alarm_en = TIMER_ALARM_DIS;
++  config.counter_en = TIMER_PAUSE;
++  config.intr_type = TIMER_INTR_LEVEL;
++  config.counter_dir = TIMER_COUNT_UP;
++  config.auto_reload = TIMER_AUTORELOAD_DIS;
++  config.clk_src = TIMER_SRC_CLK_XTAL;
++  config.divider = 40;  // S3's 40 MHz crystal: 1 us ticks, independent of APB DFS.
++  if (timer_init(kGroup, kTimer, &config) != ESP_OK) return false;
++  if (timer_isr_register(kGroup, kTimer, deadlineIsr, nullptr, ESP_INTR_FLAG_IRAM | ESP_INTR_FLAG_LEVEL3,
++                         &gate.interrupt) != ESP_OK) {
++    timer_deinit(kGroup, kTimer);
++    return false;
++  }
++  if (timer_enable_intr(kGroup, kTimer) != ESP_OK) {
++    esp_intr_free(gate.interrupt);
++    gate.interrupt = nullptr;
++    timer_deinit(kGroup, kTimer);
++    return false;
++  }
++  gate.ready = true;
++  return true;
++}
++
++uint32_t IRAM_ATTR prepare() {
++  portENTER_CRITICAL(&gate.mux);
++  if (gate.configured) disconnectLocked();
++  if (gate.ready) disarmLocked();
++  const uint32_t generation = ++gate.generation;
++  portEXIT_CRITICAL(&gate.mux);
++  return generation;
++}
++
++void IRAM_ATTR stop() { (void)prepare(); }
++
++bool IRAM_ATTR start(int64_t deadlineUs, uint32_t generation) {
++  portENTER_CRITICAL(&gate.mux);
++  const int64_t remaining = deadlineUs - esp_timer_get_time();
++  bool started = false;
++  if (gate.ready && remaining > 0 && generation == gate.generation) {
++    auto* hw = TIMER_LL_GET_HW(kGroup);
++    disarmLocked();
++    timer_ll_set_reload_value(hw, kTimer, 0);
++    timer_ll_trigger_soft_reload(hw, kTimer);
++    timer_ll_set_alarm_value(hw, kTimer, uint64_t(remaining));
++    gate.deadline = deadlineUs;
++    timer_ll_enable_alarm(hw, kTimer, true);
++    timer_ll_enable_counter(hw, kTimer, true);
++    // Arm before reconnecting PWM. All blocking LEDC work ran with the pad OFF.
++    GPIO.func_out_sel_cfg[gate.pin].val = gate.pwmRoute;
++    started = true;
++  } else {
++    if (gate.configured) disconnectLocked();
++    if (gate.ready) disarmLocked();
++  }
++  portEXIT_CRITICAL(&gate.mux);
++  return started;
++}
++
++void diagnostics(uint32_t& cutoffs, uint32_t& maxLateUs) {
++  portENTER_CRITICAL(&gate.mux);
++  cutoffs = gate.cutoffs;
++  maxLateUs = gate.maxLateUs;
++  portEXIT_CRITICAL(&gate.mux);
++}
++}  // namespace freeink::haptic_cutoff
++#endif
+diff --git a/libs/hardware/HapticManager/src/HapticCutoff.h b/libs/hardware/HapticManager/src/HapticCutoff.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/src/HapticCutoff.h
+@@ -0,0 +1,13 @@
++#pragma once
++
++#include <cstdint>
++
++namespace freeink::haptic_cutoff {
++// S3-only PWM gate. Task callers are serialized by the manager; the deadline
++// ISR shares only a short register-update critical section, never its mutex.
++bool begin(uint8_t pin, bool activeHigh);
++void stop();
++uint32_t prepare();
++bool start(int64_t deadlineUs, uint32_t generation);
++void diagnostics(uint32_t& cutoffs, uint32_t& maxLateUs);
++}  // namespace freeink::haptic_cutoff
+diff --git a/libs/hardware/HapticManager/src/HapticManager.cpp b/libs/hardware/HapticManager/src/HapticManager.cpp
+--- a/libs/hardware/HapticManager/src/HapticManager.cpp
++++ b/libs/hardware/HapticManager/src/HapticManager.cpp
+@@ -3,12 +3,21 @@
+ #include <BoardConfig.h>
+ 
+ #if FREEINK_CAP_HAPTIC
++#include <esp_log.h>
+ #include <esp_timer.h>
+ #include <freertos/FreeRTOS.h>
+ #include <freertos/semphr.h>
+ 
++#include <atomic>
++
++#if CONFIG_IDF_TARGET_ESP32S3
++#include "HapticCutoff.h"
++#endif
++
+ namespace freeink {
+ namespace {
++constexpr uint8_t kOffRetries = 3;
++constexpr uint64_t kOffRetryUs = 20000;
+ struct State {
+   SemaphoreHandle_t mutex = xSemaphoreCreateMutex();
+   esp_timer_handle_t timer = nullptr;
+@@ -18,8 +27,18 @@
+   uint16_t repeats = 0;
+   uint64_t patternUs = 0;
+   int64_t startedAt = 0;
++  int64_t callbackAt = 0;
++  int64_t lastReportAt = 0;
++  uint32_t lateCallbacks = 0;
++  uint32_t maxCallbackLateUs = 0;
++  uint32_t outputFailures = 0;
++  std::atomic<uint32_t> busyDrops{0};
+   bool begun = false;
+   bool playing = false;
++  bool offPending = false;
++  uint8_t offRetries = 0;
++  std::atomic<bool> stopRequested{false};
++  std::atomic<uint8_t> lockRetries{kOffRetries};
+   bool enabled = true;
+   uint8_t gain = 255;
+   uint8_t stepIntensity = 0;
+@@ -32,14 +51,29 @@
+   return s;
+ }
+ 
++bool stopLocked(State& s);
++
+ class Lock {
+  public:
+-  explicit Lock(State& s) : mutex_(s.mutex) {
+-    locked_ = mutex_ && xSemaphoreTake(mutex_, portMAX_DELAY) == pdTRUE;
+-  }
+-  ~Lock() { if (locked_) xSemaphoreGive(mutex_); }
++  explicit Lock(State& s, uint32_t wait = portMAX_DELAY) : state_(s), mutex_(s.mutex) {
++    locked_ = mutex_ && xSemaphoreTake(mutex_, wait) == pdTRUE;
++  }
++  ~Lock() {
++    if (!locked_) return;
++    // A callback can exhaust its nonblocking lock retries while this owner is
++    // in an output driver. Drain cancellation before releasing ownership.
++    if (state_.stopRequested && !state_.offPending) stopLocked(state_);
++    xSemaphoreGive(mutex_);
++    // stop() can latch after that check while its own nonblocking take fails.
++    // Retry once without waiting; otherwise the next owner or callback drains it.
++    if (!state_.stopRequested || xSemaphoreTake(mutex_, 0) != pdTRUE) return;
++    if (state_.stopRequested && !state_.offPending) stopLocked(state_);
++    xSemaphoreGive(mutex_);
++  }
+   explicit operator bool() const { return locked_; }
++
+  private:
++  State& state_;
+   SemaphoreHandle_t mutex_;
+   bool locked_;
+ };
+@@ -56,24 +90,45 @@
+ constexpr bool expanderMotor() { return false; }
+ #endif
+ 
+-bool writeOutput(State& s, uint8_t level) {
++bool writeOutput(State& s, uint8_t level, int64_t deadlineUs) {
+ #if FREEINK_DEVICE_METALIO_EINK4PLUS
+   if (expanderMotor()) {
+-    mplus_set_motor((uint32_t(level) * s.gain) / 255 > 0);
+-    return true;
+-  }
+-#endif
++    const bool on = (uint32_t(level) * s.gain + 127) / 255 > 0;
++    const bool written = mplus_set_motor(on);
++    return written && !s.stopRequested && (!on || esp_timer_get_time() < deadlineUs);
++  }
++#endif
++#if CONFIG_IDF_TARGET_ESP32S3
++  // Gate OFF before any possibly blocking LEDC call. Reconnect only after
++  // arming a separate IRAM deadline, and never after the step has expired.
++  const uint32_t generation = haptic_cutoff::prepare();
++  if (!level || !s.gain) return true;
++  if (!ledcWrite(s.config.gpio, duty(s, level))) {
++    ledcDetach(s.config.gpio);
++    s.begun = false;
++    return false;
++  }
++  if (s.stopRequested) return false;
++  return haptic_cutoff::start(deadlineUs, generation);
++#else
++  (void)deadlineUs;
+   return ledcWrite(s.config.gpio, duty(s, level));
+-}
+-
+-void off(State& s) {
+-  if (!s.begun) return;
++#endif
++}
++
++bool off(State& s) {
++  if (!s.begun && !s.offPending) return true;
+ #if FREEINK_DEVICE_METALIO_EINK4PLUS
+   if (expanderMotor()) {
+-    mplus_set_motor(false);
+-    return;
+-  }
+-#endif
++    s.offPending = !mplus_set_motor(false);
++    if (s.offPending) ++s.outputFailures;
++    return !s.offPending;
++  }
++#endif
++#if CONFIG_IDF_TARGET_ESP32S3
++  // Physical OFF does not enter Arduino/LEDC, wait for a fade, or allocate.
++  haptic_cutoff::stop();
++#else
+   if (!ledcWrite(s.config.gpio, s.config.activeHigh ? 0 : 255)) {
+     // If PWM ownership was lost, leave a plain inactive GPIO instead.
+     ledcDetach(s.config.gpio);
+@@ -81,19 +136,42 @@
+     digitalWrite(s.config.gpio, s.config.activeHigh ? LOW : HIGH);
+     s.begun = false;
+   }
+-}
+-
+-void stopLocked(State& s) {
++#endif
++  s.offPending = false;
++  return true;
++}
++
++void scheduleOffRetry(State& s) {
++  // One bounded I2C attempt per callback, never a retry loop on ESP_TIMER_TASK.
++  // Keep the fault latched even if the timer cannot be armed or retries run out.
++  if (s.offRetries && esp_timer_start_once(s.timer, kOffRetryUs) == ESP_OK) return;
++  s.offRetries = 0;
++  // The task-context diagnostic snapshot reports the latched OFF fault.
++}
++
++bool stopLocked(State& s) {
++  s.stopRequested = false;
++  s.lockRetries = kOffRetries;
+   s.playing = false;
+   s.stepIntensity = 0;
+   if (s.timer) esp_timer_stop(s.timer);
+-  off(s);
++  s.offRetries = kOffRetries;
++  if (off(s)) {
++    s.offRetries = 0;
++    return true;
++  }
++  scheduleOffRetry(s);
++  return false;
+ }
+ 
+ // Resolve against elapsed time rather than replaying expired steps if the timer
+ // task runs late. A queued callback from an older request sees the new timeline,
+ // so it cannot turn off or advance a replacement pattern prematurely.
+ bool serviceLocked(State& s) {
++  if (s.stopRequested) {
++    stopLocked(s);
++    return false;
++  }
+   if (!s.playing) return false;
+   const uint64_t elapsed = static_cast<uint64_t>(esp_timer_get_time() - s.startedAt);
+   if (elapsed >= s.patternUs * s.repeats) {
+@@ -107,7 +185,10 @@
+     if (position >= boundary) continue;
+     s.stepIntensity = s.steps[i].intensity;
+     esp_timer_stop(s.timer);
+-    if (esp_timer_start_once(s.timer, boundary - position) != ESP_OK || !writeOutput(s, s.stepIntensity)) {
++    const int64_t deadline = s.startedAt + int64_t(elapsed + boundary - position);
++    s.callbackAt = deadline;
++    if (esp_timer_start_once(s.timer, boundary - position) != ESP_OK || !writeOutput(s, s.stepIntensity, deadline)) {
++      ++s.outputFailures;
+       stopLocked(s);
+       return false;
+     }
+@@ -119,8 +200,49 @@
+ 
+ void timerCallback(void*) {
+   auto& s = state();
+-  Lock lock(s);
+-  if (lock) serviceLocked(s);
++  Lock lock(s, 0);
++  if (!lock) {
++    // Never block the shared timer task on another caller. Latch cancellation
++    // and make only a bounded number of attempts to regain the manager lock.
++    s.stopRequested = true;
++    ++s.busyDrops;
++#if CONFIG_IDF_TARGET_ESP32S3
++    haptic_cutoff::stop();
++#endif
++    const uint8_t remaining = s.lockRetries.load();
++    if (remaining) {
++      s.lockRetries = remaining - 1;
++      // A concurrent caller may already have armed the timer; do not stop it.
++      esp_timer_start_once(s.timer, kOffRetryUs);
++    }
++    return;
++  }
++  s.lockRetries = kOffRetries;
++  if (s.playing && s.callbackAt) {
++    const int64_t late = esp_timer_get_time() - s.callbackAt;
++    if (late > 1000) {
++      ++s.lateCallbacks;
++      const uint32_t bounded = late > UINT32_MAX ? UINT32_MAX : uint32_t(late);
++      if (bounded > s.maxCallbackLateUs) s.maxCallbackLateUs = bounded;
++    }
++  }
++  if (s.stopRequested && !s.offPending) {
++    stopLocked(s);
++    return;
++  }
++  if (s.offPending) {
++    s.stopRequested = false;
++    // Exhaustion is a latched fault, not permission to energize the motor.
++    if (!s.offRetries) return;
++    --s.offRetries;
++    if (off(s)) {
++      s.offRetries = 0;
++    } else {
++      scheduleOffRetry(s);
++    }
++    return;
++  }
++  serviceLocked(s);
+ }
+ }  // namespace
+ 
+@@ -138,6 +260,10 @@
+   auto& s = state();
+   Lock lock(s);
+   if (!lock) return false;
++  if (s.stopRequested && !stopLocked(s)) return false;
++  if (s.offPending) {
++    if (s.offRetries || !stopLocked(s)) return false;
++  }
+   if (s.begun) return true;
+   if (!supported()) return false;
+ #if FREEINK_DEVICE_METALIO_EINK4
+@@ -157,25 +283,37 @@
+   if (expanderMotor()) {
+     if (!mplus_board_begin()) return false;
+     s.begun = true;
+-    off(s);
+-    return true;
++    return stopLocked(s);
+   }
+ #endif
+   pinMode(s.config.gpio, OUTPUT);
+   digitalWrite(s.config.gpio, s.config.activeHigh ? LOW : HIGH);
+   if (!ledcAttach(s.config.gpio, s.config.pwmFrequency, 8)) return false;
++#if CONFIG_IDF_TARGET_ESP32S3
++  // Never fall back to task-only timing if the independent cutoff is unavailable.
++  if (!haptic_cutoff::begin(s.config.gpio, s.config.activeHigh)) {
++    ledcDetach(s.config.gpio);
++    pinMode(s.config.gpio, OUTPUT);
++    digitalWrite(s.config.gpio, s.config.activeHigh ? LOW : HIGH);
++    ++s.outputFailures;
++    ESP_LOGE("haptic", "Independent cutoff unavailable; motor disabled");
++    return false;
++  }
++#endif
+   s.begun = true;
+   off(s);
+   return s.begun;
+ }
+ 
+ bool HapticManager::present() const {
+-  auto& s = state(); Lock lock(s);
+-  return lock && s.begun;
++  auto& s = state();
++  Lock lock(s);
++  return lock && s.begun && !s.offPending && !s.stopRequested;
+ }
+ 
+ void HapticManager::end() {
+-  auto& s = state(); Lock lock(s);
++  auto& s = state();
++  Lock lock(s);
+   if (!lock) return;
+   stopLocked(s);
+   if (!s.begun) return;
+@@ -201,10 +339,14 @@
+     if (steps[i].durationMs == 0) return false;
+     duration += uint64_t(steps[i].durationMs) * 1000;
+   }
+-  auto& s = state(); Lock lock(s);
+-  if (!lock || !s.begun || !s.enabled) return false;
+-  stopLocked(s);
+-  if (!s.begun) return false;
++  auto& s = state();
++  Lock lock(s, 0);
++  if (!lock) {
++    ++s.busyDrops;
++    return false;
++  }
++  if (!s.begun || !s.enabled || s.offPending || s.stopRequested) return false;
++  if (!stopLocked(s) || !s.begun) return false;
+   for (size_t i = 0; i < count; ++i) s.steps[i] = steps[i];
+   s.count = count;
+   s.repeats = repeats;
+@@ -215,45 +357,79 @@
+ }
+ 
+ void HapticManager::stop() {
+-  auto& s = state(); Lock lock(s);
+-  if (lock) stopLocked(s);
++  auto& s = state();
++  s.stopRequested = true;
++#if CONFIG_IDF_TARGET_ESP32S3
++  haptic_cutoff::stop();
++#endif
++  Lock lock(s, 0);
++  if (lock) stopLocked(s);  // Otherwise the current owner drains cancellation.
+ }
+ 
+ bool HapticManager::isPlaying() const {
+-  auto& s = state(); Lock lock(s);
++  auto& s = state();
++  Lock lock(s);
+   return lock && s.playing;
+ }
+ 
+ void HapticManager::setEnabled(bool enabled) {
+-  auto& s = state(); Lock lock(s);
++  auto& s = state();
++  Lock lock(s);
+   if (!lock) return;
+   s.enabled = enabled;
+   if (!enabled) stopLocked(s);
+ }
+ 
+ bool HapticManager::enabled() const {
+-  auto& s = state(); Lock lock(s);
++  auto& s = state();
++  Lock lock(s);
+   return lock && s.enabled;
+ }
+ 
+ void HapticManager::setIntensity(uint8_t gain) {
+-  auto& s = state(); Lock lock(s);
++  auto& s = state();
++  Lock lock(s);
+   if (!lock) return;
+   s.gain = gain;
+   if (s.playing) serviceLocked(s);
+ }
+ 
+ uint8_t HapticManager::intensity() const {
+-  auto& s = state(); Lock lock(s);
++  auto& s = state();
++  Lock lock(s);
+   return lock ? s.gain : 0;
++}
++
++bool HapticManager::diagnostics(Diagnostics& out) {
++  auto& s = state();
++  Lock lock(s, 0);
++  const int64_t now = esp_timer_get_time();
++  if (!lock || (!s.begun && !s.offPending) || s.playing || now - s.lastReportAt < 5000000) return false;
++  s.lastReportAt = now;
++  out = {};
++#if CONFIG_IDF_TARGET_ESP32S3
++  haptic_cutoff::diagnostics(out.cutoffs, out.maxCutoffLateUs);
++#endif
++  out.lateCallbacks = s.lateCallbacks;
++  out.maxCallbackLateUs = s.maxCallbackLateUs;
++  out.outputFailures = s.outputFailures;
++  out.busyDrops = s.busyDrops.load();
++  out.offPending = s.offPending;
++  return true;
+ }
+ }  // namespace freeink
+ 
+ #else
+ #include <atomic>
+ namespace freeink {
+-namespace { std::atomic<bool> userEnabled{true}; std::atomic<uint8_t> userGain{255}; }
+-HapticManager& HapticManager::getInstance() { static HapticManager manager; return manager; }
++namespace {
++std::atomic<bool> userEnabled{true};
++std::atomic<uint8_t> userGain{255};
++}  // namespace
++HapticManager& HapticManager::getInstance() {
++  static HapticManager manager;
++  return manager;
++}
+ bool HapticManager::supported() const { return false; }
+ bool HapticManager::begin() { return false; }
+ bool HapticManager::present() const { return false; }
+@@ -266,5 +442,6 @@
+ bool HapticManager::enabled() const { return userEnabled; }
+ void HapticManager::setIntensity(uint8_t gain) { userGain = gain; }
+ uint8_t HapticManager::intensity() const { return userGain; }
++bool HapticManager::diagnostics(Diagnostics&) { return false; }
+ }  // namespace freeink
+ #endif
+diff --git a/libs/hardware/HapticManager/test/host/AllocationCounter.h b/libs/hardware/HapticManager/test/host/AllocationCounter.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/AllocationCounter.h
+@@ -0,0 +1,17 @@
++#pragma once
++#include <cstddef>
++#include <cstdlib>
++#include <new>
++
++// Included by the test TU only: catch regressions that heap-allocate per pulse.
++size_t allocationCalls = 0;
++void* operator new(size_t n) {
++  ++allocationCalls;
++  if (void* p = std::malloc(n ? n : 1)) return p;
++  std::abort();
++}
++void* operator new[](size_t n) { return ::operator new(n); }
++void operator delete(void* p) noexcept { std::free(p); }
++void operator delete[](void* p) noexcept { std::free(p); }
++void operator delete(void* p, size_t) noexcept { std::free(p); }
++void operator delete[](void* p, size_t) noexcept { std::free(p); }
+diff --git a/libs/hardware/HapticManager/test/host/plus_stubs/Wire.h b/libs/hardware/HapticManager/test/host/plus_stubs/Wire.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/plus_stubs/Wire.h
+@@ -0,0 +1,7 @@
++#pragma once
++#include <cstdint>
++struct FakeWire {
++  bool begin(int, int, uint32_t) { return true; }
++  void setTimeOut(int) {}
++};
++inline FakeWire Wire;
+diff --git a/libs/hardware/HapticManager/test/host/plus_stubs/driver/gpio.h b/libs/hardware/HapticManager/test/host/plus_stubs/driver/gpio.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/plus_stubs/driver/gpio.h
+@@ -0,0 +1,52 @@
++#pragma once
++#include <esp_err.h>
++
++#include <cstdint>
++using gpio_num_t = int;
++enum {
++  GPIO_NUM_0 = 0,
++  GPIO_NUM_1,
++  GPIO_NUM_2,
++  GPIO_NUM_3,
++  GPIO_NUM_4,
++  GPIO_NUM_5,
++  GPIO_NUM_6,
++  GPIO_NUM_7,
++  GPIO_NUM_8,
++  GPIO_NUM_9,
++  GPIO_NUM_10,
++  GPIO_NUM_11,
++  GPIO_NUM_12,
++  GPIO_NUM_13,
++  GPIO_NUM_14,
++  GPIO_NUM_15,
++  GPIO_NUM_16,
++  GPIO_NUM_17,
++  GPIO_NUM_18,
++  GPIO_NUM_19,
++  GPIO_NUM_20,
++  GPIO_NUM_21,
++  GPIO_NUM_22,
++  GPIO_NUM_23,
++  GPIO_NUM_24,
++  GPIO_NUM_25,
++  GPIO_NUM_35 = 35,
++  GPIO_NUM_37 = 37,
++  GPIO_NUM_40 = 40
++};
++constexpr int GPIO_MODE_INPUT_OUTPUT_OD = 0, GPIO_MODE_INPUT = 1, GPIO_MODE_OUTPUT = 2;
++constexpr int GPIO_PULLUP_ENABLE = 1, GPIO_PULLDOWN_DISABLE = 0, GPIO_INTR_DISABLE = 0, GPIO_INTR_NEGEDGE = 1;
++constexpr int ESP_INTR_FLAG_EDGE = 1;
++struct gpio_config_t {
++  uint64_t pin_bit_mask;
++  int mode, pull_up_en, pull_down_en, intr_type;
++};
++inline void gpio_hold_dis(int) {}
++inline void gpio_hold_en(int) {}
++inline void gpio_config(const gpio_config_t*) {}
++inline void gpio_set_level(int, int) {}
++inline int gpio_get_level(int) { return 1; }
++inline void gpio_reset_pin(int) {}
++inline void gpio_set_direction(int, int) {}
++inline int gpio_install_isr_service(int) { return ESP_OK; }
++inline void gpio_isr_handler_add(int, void (*)(void*), void*) {}
+diff --git a/libs/hardware/HapticManager/test/host/plus_stubs/driver/i2c_master.h b/libs/hardware/HapticManager/test/host/plus_stubs/driver/i2c_master.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/plus_stubs/driver/i2c_master.h
+@@ -0,0 +1,45 @@
++#pragma once
++#include <CutoffHardware.h>
++#include <esp_err.h>
++
++#include <cassert>
++#include <cstddef>
++#include <cstdint>
++using i2c_master_bus_handle_t = void*;
++using i2c_master_dev_handle_t = void*;
++constexpr int I2C_ADDR_BIT_LEN_7 = 0;
++struct i2c_device_config_t {
++  int dev_addr_length = 0;
++  uint8_t device_address = 0;
++  uint32_t scl_speed_hz = 0;
++};
++inline uint8_t fakeTca[256]{};
++inline unsigned outputWrites = 0, motorOnWrites = 0;
++inline int failOutputWrites = 0;
++inline bool failOff = false, applyFailedWrite = false;
++inline void (*motorOnHook)() = nullptr;
++inline int i2c_master_bus_add_device(i2c_master_bus_handle_t, const i2c_device_config_t* cfg,
++                                     i2c_master_dev_handle_t* out) {
++  *out = reinterpret_cast<void*>(uintptr_t(cfg->device_address));
++  return ESP_OK;
++}
++inline int i2c_master_transmit(i2c_master_dev_handle_t dev, const uint8_t* buf, size_t size, int timeout) {
++  assert(!inHardIsr);
++  assert(size == 2 && timeout == 50);
++  if (uintptr_t(dev) != 0x20) return ESP_OK;
++  const bool output = buf[0] == 2 || buf[0] == 3;
++  if (output) ++outputWrites;
++  if (buf[0] == 2 && (buf[1] & 8)) {
++    ++motorOnWrites;
++    if (motorOnHook) motorOnHook();
++  }
++  const bool failed = output && (failOutputWrites > 0 || (failOff && buf[0] == 2 && !(buf[1] & 8)));
++  if (failOutputWrites > 0 && output) --failOutputWrites;
++  if (!failed || applyFailedWrite) fakeTca[buf[0]] = buf[1];
++  return failed ? -1 : ESP_OK;
++}
++inline int i2c_master_transmit_receive(i2c_master_dev_handle_t, const uint8_t* reg, size_t, uint8_t* out, size_t, int) {
++  *out = fakeTca[*reg];
++  return ESP_OK;
++}
++inline int i2c_master_probe(i2c_master_bus_handle_t, uint8_t, int) { return ESP_OK; }
+diff --git a/libs/hardware/HapticManager/test/host/plus_stubs/esp32-hal-i2c.h b/libs/hardware/HapticManager/test/host/plus_stubs/esp32-hal-i2c.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/plus_stubs/esp32-hal-i2c.h
+@@ -0,0 +1,2 @@
++#pragma once
++inline void* i2cBusHandle(int) { return reinterpret_cast<void*>(1); }
+diff --git a/libs/hardware/HapticManager/test/host/plus_stubs/esp_rom_sys.h b/libs/hardware/HapticManager/test/host/plus_stubs/esp_rom_sys.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/plus_stubs/esp_rom_sys.h
+@@ -0,0 +1,3 @@
++#pragma once
++inline void esp_rom_delay_us(unsigned) {}
++inline void esp_rom_printf(const char*, ...) {}
+diff --git a/libs/hardware/HapticManager/test/host/plus_stubs/freertos/FreeRTOS.h b/libs/hardware/HapticManager/test/host/plus_stubs/freertos/FreeRTOS.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/plus_stubs/freertos/FreeRTOS.h
+@@ -0,0 +1,6 @@
++#pragma once
++#include "../../../../../InputManager/test/host/metalio_stubs/freertos/FreeRTOS.h"
++using TickType_t = unsigned;
++using BaseType_t = int;
++constexpr int pdFALSE = 0;
++#define portYIELD_FROM_ISR() ((void)0)
+diff --git a/libs/hardware/HapticManager/test/host/plus_stubs/freertos/semphr.h b/libs/hardware/HapticManager/test/host/plus_stubs/freertos/semphr.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/plus_stubs/freertos/semphr.h
+@@ -0,0 +1,34 @@
++#pragma once
++#include <freertos/FreeRTOS.h>
++
++#include <cassert>
++#include <mutex>
++using SemaphoreHandle_t = std::recursive_mutex*;
++constexpr unsigned portMAX_DELAY = ~0u;
++inline bool failMutex = false;
++inline bool failTake = false;
++inline bool failRecursiveTake = false;
++inline SemaphoreHandle_t xSemaphoreCreateMutex() { return failMutex ? nullptr : new std::recursive_mutex; }
++inline SemaphoreHandle_t xSemaphoreCreateRecursiveMutex() { return xSemaphoreCreateMutex(); }
++inline SemaphoreHandle_t xSemaphoreCreateBinary() { return xSemaphoreCreateMutex(); }
++inline int xSemaphoreTake(SemaphoreHandle_t mutex, unsigned) {
++  if (failTake) return pdFALSE;
++  mutex->lock();
++  return pdTRUE;
++}
++// Runs while the caller still owns `mutex`, just before the release.
++inline void (*giveHook)(SemaphoreHandle_t) = nullptr;
++inline void xSemaphoreGive(SemaphoreHandle_t mutex) {
++  if (giveHook) giveHook(mutex);
++  mutex->unlock();
++}
++inline int xSemaphoreTakeRecursive(SemaphoreHandle_t mutex, unsigned wait) {
++  if (failRecursiveTake) {
++    // The motor must not wait on the board lock in the timer task.
++    assert(wait == 0);
++    return pdFALSE;
++  }
++  return xSemaphoreTake(mutex, wait);
++}
++inline void xSemaphoreGiveRecursive(SemaphoreHandle_t mutex) { xSemaphoreGive(mutex); }
++inline void xSemaphoreGiveFromISR(SemaphoreHandle_t, BaseType_t*) {}
+diff --git a/libs/hardware/HapticManager/test/host/plus_stubs/freertos/task.h b/libs/hardware/HapticManager/test/host/plus_stubs/freertos/task.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/plus_stubs/freertos/task.h
+@@ -0,0 +1,3 @@
++#pragma once
++#include <Arduino.h>
++inline void vTaskDelay(unsigned ticks) { fakeNow += ticks; }
+diff --git a/libs/hardware/HapticManager/test/host/run.sh b/libs/hardware/HapticManager/test/host/run.sh
+--- a/libs/hardware/HapticManager/test/host/run.sh
++++ b/libs/hardware/HapticManager/test/host/run.sh
+@@ -3,16 +3,26 @@
+ cd "$(dirname "$0")"
+ BUILD_DIR=$(mktemp -d "${TMPDIR:-/tmp}/freeink-haptic.XXXXXX")
+ trap 'rm -rf "$BUILD_DIR"' EXIT
++if [ "${1:-all}" = all ] || [ "${1:-all}" = plus ]; then
++  "${CXX:-c++}" -std=c++20 -fno-exceptions -fno-rtti -Wall -Wextra -Werror -Wno-unused-parameter \
++    -DFREEINK_DEVICE_METALIO_EINK4PLUS=1 \
++    -Iplus_stubs -Istubs -I../../../InputManager/test/host/metalio_stubs \
++    -I../../include -I../../../BoardConfig/include -I../../../BoardMetalioPlus/include \
++    test_haptic_plus.cpp ../../src/HapticManager.cpp ../../src/HapticCutoff.cpp ../../../BoardMetalioPlus/src/MetalioPlusBoard.cpp \
++    -o "$BUILD_DIR/plus"
++  "$BUILD_DIR/plus"
++fi
++if [ "${1:-all}" = plus ]; then exit 0; fi
+ for mode in enabled disabled absent; do
+   case "$mode" in
+     enabled) FLAGS="-DFREEINK_DEVICE_METALIO_EINK4=1" ;;
+     disabled) FLAGS="-DFREEINK_DEVICE_METALIO_EINK4=1 -DFREEINK_CAP_HAPTIC=0" ;;
+     absent) FLAGS="-DFREEINK_DEVICE_X4=1" ;;
+   esac
+-  c++ -std=c++17 -Wall -Wextra -Werror -Wno-unused-parameter $FLAGS \
++  "${CXX:-c++}" -std=c++17 -fno-exceptions -fno-rtti -DCONFIG_IDF_TARGET_ESP32S3=1 -Wall -Wextra -Werror -Wno-unused-parameter $FLAGS \
+     -Istubs -I../../../InputManager/test/host/metalio_stubs \
+     -I../../include -I../../../BoardConfig/include -I../../../InputManager/include \
+-    test_haptic.cpp ../../src/HapticManager.cpp ../../../InputManager/src/InputManager.cpp -o "$BUILD_DIR/$mode"
++    test_haptic.cpp ../../src/HapticManager.cpp ../../src/HapticCutoff.cpp ../../../InputManager/src/InputManager.cpp -o "$BUILD_DIR/$mode"
+   "$BUILD_DIR/$mode"
+   if [ "$mode" = enabled ]; then "$BUILD_DIR/$mode" mutex-fail; fi
+ done
+diff --git a/libs/hardware/HapticManager/test/host/stubs/Arduino.h b/libs/hardware/HapticManager/test/host/stubs/Arduino.h
+--- a/libs/hardware/HapticManager/test/host/stubs/Arduino.h
++++ b/libs/hardware/HapticManager/test/host/stubs/Arduino.h
+@@ -1,19 +1,36 @@
+ #pragma once
++#include <CutoffHardware.h>
++
++#include <cassert>
++
+ #include "../../../../InputManager/test/host/metalio_stubs/Arduino.h"
+-
++inline void (*writeHook)() = nullptr;
+ inline bool pwmAttached = false, failAttach = false, failWrite = false;
+ inline unsigned pwmWrites = 0;
+ inline uint8_t pwmPin = 0;
+ inline uint32_t pwmDuty = 0, pwmFrequency = 0;
+ inline bool ledcAttach(uint8_t pin, uint32_t hz, uint8_t bits) {
+   if (failAttach || bits != 8) return false;
+-  pwmAttached = true; pwmPin = pin; pwmFrequency = hz; pwmDuty = 0;
++  pwmAttached = true;
++  pwmPin = pin;
++  pwmFrequency = hz;
++  pwmDuty = 0;
++  GPIO.func_out_sel_cfg[pin].val = kPwmRoute;
+   return true;
+ }
+ inline bool ledcWrite(uint8_t pin, uint32_t duty) {
++  assert(!inHardIsr);
+   ++pwmWrites;
++  if (writeHook) writeHook();
+   if (!pwmAttached || failWrite || pin != pwmPin) return false;
+   pwmDuty = duty;
+   return true;
+ }
+-inline bool ledcDetach(uint8_t) { pwmAttached = false; return true; }
++inline bool ledcDetach(uint8_t pin) {
++  pwmAttached = false;
++  GPIO.func_out_sel_cfg[pin].val = SIG_GPIO_OUT_IDX;
++  return true;
++}
++inline uint32_t motorDuty() {
++  return GPIO.func_out_sel_cfg[pwmPin].val == kPwmRoute ? pwmDuty : (gpioLevels[pwmPin] ? 255 : 0);
++}
+diff --git a/libs/hardware/HapticManager/test/host/stubs/CutoffHardware.h b/libs/hardware/HapticManager/test/host/stubs/CutoffHardware.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/stubs/CutoffHardware.h
+@@ -0,0 +1,26 @@
++#pragma once
++#include <cstdint>
++
++constexpr uint32_t SIG_GPIO_OUT_IDX = 256;
++constexpr uint32_t kPwmRoute = 73;
++struct FakeRoute {
++  uint32_t val = SIG_GPIO_OUT_IDX;
++};
++struct FakeGpio {
++  FakeRoute func_out_sel_cfg[64];
++};
++inline FakeGpio GPIO;
++inline void (*hardwareAdvance)() = nullptr;
++inline bool inHardIsr = false;
++inline bool hardInterruptsEnabled = true;
++inline bool failHardInit = false, failHardRegister = false, failHardEnable = false;
++inline unsigned hardInitCalls = 0;
++inline void (*hardIsr)(void*) = nullptr;
++inline void* hardIsrArg = nullptr;
++struct FakeTimerHardware {
++  bool running = false, alarm = false;
++  uint32_t status = 0;
++  uint64_t alarmValue = 0;
++  int64_t startedAt = 0;
++};
++inline FakeTimerHardware hardTimer;
+diff --git a/libs/hardware/HapticManager/test/host/stubs/driver/timer.h b/libs/hardware/HapticManager/test/host/stubs/driver/timer.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/stubs/driver/timer.h
+@@ -0,0 +1,54 @@
++#pragma once
++#include <CutoffHardware.h>
++#include <esp_timer.h>
++
++#include <cassert>
++
++constexpr int TIMER_GROUP_0 = 0, TIMER_1 = 1;
++constexpr int TIMER_ALARM_DIS = 0, TIMER_PAUSE = 0, TIMER_INTR_LEVEL = 0;
++constexpr int TIMER_COUNT_UP = 1, TIMER_AUTORELOAD_DIS = 0, TIMER_SRC_CLK_XTAL = 1;
++constexpr int ESP_INTR_FLAG_IRAM = 0x400, ESP_INTR_FLAG_LEVEL3 = 8;
++using timer_isr_handle_t = void*;
++struct timer_config_t {
++  int alarm_en, counter_en, intr_type, counter_dir, auto_reload, clk_src;
++  uint32_t divider;
++};
++inline void serviceHardware() {
++  if (hardTimer.running && hardTimer.alarm &&
++      esp_timer_get_time() >= hardTimer.startedAt + int64_t(hardTimer.alarmValue)) {
++    hardTimer.alarm = false;
++    hardTimer.status = 2;
++  }
++  if (hardTimer.status && hardInterruptsEnabled && hardIsr) {
++    inHardIsr = true;
++    hardIsr(hardIsrArg);
++    inHardIsr = false;
++  }
++}
++inline int timer_init(int group, int timer, const timer_config_t* config) {
++  assert(group == 0 && timer == 1 && config->divider == 40 && config->clk_src == TIMER_SRC_CLK_XTAL);
++  ++hardInitCalls;
++  hardwareAdvance = serviceHardware;
++  return failHardInit ? -1 : ESP_OK;
++}
++inline int timer_isr_register(int, int, void (*callback)(void*), void* arg, int flags, timer_isr_handle_t* handle) {
++  assert(flags == (ESP_INTR_FLAG_IRAM | ESP_INTR_FLAG_LEVEL3));
++  if (failHardRegister) return -1;
++  hardIsr = callback;
++  hardIsrArg = arg;
++  *handle = &hardTimer;
++  return ESP_OK;
++}
++inline int timer_enable_intr(int, int) { return failHardEnable ? -1 : ESP_OK; }
++inline int timer_deinit(int, int) {
++  hardTimer = {};
++  return ESP_OK;
++}
++inline int esp_intr_free(void*) {
++  hardIsr = nullptr;
++  return ESP_OK;
++}
++inline void advanceHardware(unsigned ms) {
++  fakeNow += ms;
++  serviceHardware();
++}
+diff --git a/libs/hardware/HapticManager/test/host/stubs/esp_attr.h b/libs/hardware/HapticManager/test/host/stubs/esp_attr.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/stubs/esp_attr.h
+@@ -0,0 +1,3 @@
++#pragma once
++#define IRAM_ATTR
++#define DRAM_ATTR
+diff --git a/libs/hardware/HapticManager/test/host/stubs/esp_err.h b/libs/hardware/HapticManager/test/host/stubs/esp_err.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/stubs/esp_err.h
+@@ -0,0 +1,4 @@
++#pragma once
++using esp_err_t = int;
++constexpr int ESP_OK = 0;
++constexpr int ESP_ERR_INVALID_STATE = -2;
+diff --git a/libs/hardware/HapticManager/test/host/stubs/esp_intr_alloc.h b/libs/hardware/HapticManager/test/host/stubs/esp_intr_alloc.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/stubs/esp_intr_alloc.h
+@@ -0,0 +1,2 @@
++#pragma once
++#include <driver/timer.h>
+diff --git a/libs/hardware/HapticManager/test/host/stubs/esp_log.h b/libs/hardware/HapticManager/test/host/stubs/esp_log.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/stubs/esp_log.h
+@@ -0,0 +1,3 @@
++#pragma once
++#define ESP_LOGE(...) ((void)0)
++#define ESP_LOGI(...) ((void)0)
+diff --git a/libs/hardware/HapticManager/test/host/stubs/esp_rom_gpio.h b/libs/hardware/HapticManager/test/host/stubs/esp_rom_gpio.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/stubs/esp_rom_gpio.h
+@@ -0,0 +1,5 @@
++#pragma once
++#include <CutoffHardware.h>
++inline void esp_rom_gpio_connect_out_signal(unsigned pin, unsigned signal, bool, bool) {
++  GPIO.func_out_sel_cfg[pin].val = signal;
++}
+diff --git a/libs/hardware/HapticManager/test/host/stubs/esp_timer.h b/libs/hardware/HapticManager/test/host/stubs/esp_timer.h
+--- a/libs/hardware/HapticManager/test/host/stubs/esp_timer.h
++++ b/libs/hardware/HapticManager/test/host/stubs/esp_timer.h
+@@ -1,7 +1,9 @@
+ #pragma once
++#include <Arduino.h>
++#include <esp_err.h>
++
+ #include <cstdint>
+-#include <Arduino.h>
+-constexpr int ESP_OK = 0, ESP_TIMER_TASK = 0;
++constexpr int ESP_TIMER_TASK = 0;
+ struct esp_timer_create_args_t {
+   void (*callback)(void*);
+   void* arg;
+@@ -19,19 +21,25 @@
+ inline bool failCreate = false, failStart = false;
+ inline int64_t esp_timer_get_time() { return int64_t(fakeNow) * 1000; }
+ inline int esp_timer_create(const esp_timer_create_args_t* args, esp_timer_handle_t* timer) {
+-  if (failCreate) return -1;
+-  fakeTimer.callback = args->callback; fakeTimer.arg = args->arg;
++  if (failCreate || args->dispatch_method != ESP_TIMER_TASK) return -1;
++  fakeTimer.callback = args->callback;
++  fakeTimer.arg = args->arg;
+   *timer = &fakeTimer;
+   return ESP_OK;
+ }
+-inline int esp_timer_stop(esp_timer_handle_t timer) { timer->armed = false; return ESP_OK; }
++inline int esp_timer_stop(esp_timer_handle_t timer) {
++  timer->armed = false;
++  return ESP_OK;
++}
+ inline int esp_timer_start_once(esp_timer_handle_t timer, uint64_t us) {
+-  if (failStart) return -1;
+-  timer->due = esp_timer_get_time() + us; timer->armed = true;
++  if (failStart || timer->armed) return -1;
++  timer->due = esp_timer_get_time() + us;
++  timer->armed = true;
+   return ESP_OK;
+ }
+ inline void advance(unsigned ms) {
+   fakeNow += ms;
++  if (hardwareAdvance) hardwareAdvance();
+   if (fakeTimer.armed && uint64_t(esp_timer_get_time()) >= fakeTimer.due) {
+     fakeTimer.armed = false;
+     fakeTimer.callback(fakeTimer.arg);
+diff --git a/libs/hardware/HapticManager/test/host/stubs/freertos/FreeRTOS.h b/libs/hardware/HapticManager/test/host/stubs/freertos/FreeRTOS.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/stubs/freertos/FreeRTOS.h
+@@ -0,0 +1,12 @@
++#pragma once
++#include <mutex>
++
++#include "../../../../../InputManager/test/host/metalio_stubs/freertos/FreeRTOS.h"
++using portMUX_TYPE = std::mutex;
++#define portMUX_INITIALIZER_UNLOCKED \
++  {                                  \
++  }
++#define portENTER_CRITICAL(mux) (mux)->lock()
++#define portEXIT_CRITICAL(mux) (mux)->unlock()
++#define portENTER_CRITICAL_ISR(mux) portENTER_CRITICAL(mux)
++#define portEXIT_CRITICAL_ISR(mux) portEXIT_CRITICAL(mux)
+diff --git a/libs/hardware/HapticManager/test/host/stubs/freertos/semphr.h b/libs/hardware/HapticManager/test/host/stubs/freertos/semphr.h
+--- a/libs/hardware/HapticManager/test/host/stubs/freertos/semphr.h
++++ b/libs/hardware/HapticManager/test/host/stubs/freertos/semphr.h
+@@ -1,9 +1,21 @@
+ #pragma once
++#include <freertos/FreeRTOS.h>
++
+ #include <mutex>
+-#include <freertos/FreeRTOS.h>
+ using SemaphoreHandle_t = std::mutex*;
+ constexpr unsigned portMAX_DELAY = ~0u;
+ inline bool failMutex = false;
+ inline SemaphoreHandle_t xSemaphoreCreateMutex() { return failMutex ? nullptr : new std::mutex; }
+-inline int xSemaphoreTake(SemaphoreHandle_t mutex, unsigned) { mutex->lock(); return pdTRUE; }
+-inline void xSemaphoreGive(SemaphoreHandle_t mutex) { mutex->unlock(); }
++inline bool failTake = false;
++inline int xSemaphoreTake(SemaphoreHandle_t mutex, unsigned wait) {
++  if (failTake) return 0;
++  if (!wait) return mutex->try_lock() ? pdTRUE : 0;
++  mutex->lock();
++  return pdTRUE;
++}
++// Runs while the caller still owns `mutex`, just before the release.
++inline void (*giveHook)(SemaphoreHandle_t) = nullptr;
++inline void xSemaphoreGive(SemaphoreHandle_t mutex) {
++  if (giveHook) giveHook(mutex);
++  mutex->unlock();
++}
+diff --git a/libs/hardware/HapticManager/test/host/stubs/hal/gpio_ll.h b/libs/hardware/HapticManager/test/host/stubs/hal/gpio_ll.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/stubs/hal/gpio_ll.h
+@@ -0,0 +1,4 @@
++#pragma once
++#include <Arduino.h>
++#include <CutoffHardware.h>
++inline void gpio_ll_set_level(FakeGpio*, uint32_t pin, uint32_t level) { gpioLevels[pin] = level; }
+diff --git a/libs/hardware/HapticManager/test/host/stubs/hal/timer_ll.h b/libs/hardware/HapticManager/test/host/stubs/hal/timer_ll.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/stubs/hal/timer_ll.h
+@@ -0,0 +1,15 @@
++#pragma once
++#include <CutoffHardware.h>
++#include <esp_timer.h>
++#define TIMER_LL_EVENT_ALARM(timer) (1u << (timer))
++#define TIMER_LL_GET_HW(group) (&hardTimer)
++inline void timer_ll_enable_counter(FakeTimerHardware* hw, unsigned, bool en) {
++  hw->running = en;
++  if (en) hw->startedAt = esp_timer_get_time();
++}
++inline void timer_ll_enable_alarm(FakeTimerHardware* hw, unsigned, bool en) { hw->alarm = en; }
++inline void timer_ll_clear_intr_status(FakeTimerHardware* hw, uint32_t mask) { hw->status &= ~mask; }
++inline uint32_t timer_ll_get_intr_status(FakeTimerHardware* hw) { return hw->status; }
++inline void timer_ll_set_reload_value(FakeTimerHardware*, unsigned, uint64_t) {}
++inline void timer_ll_trigger_soft_reload(FakeTimerHardware*, unsigned) {}
++inline void timer_ll_set_alarm_value(FakeTimerHardware* hw, unsigned, uint64_t value) { hw->alarmValue = value; }
+diff --git a/libs/hardware/HapticManager/test/host/stubs/soc/gpio_sig_map.h b/libs/hardware/HapticManager/test/host/stubs/soc/gpio_sig_map.h
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/stubs/soc/gpio_sig_map.h
+@@ -0,0 +1,2 @@
++#pragma once
++#include <CutoffHardware.h>
+diff --git a/libs/hardware/HapticManager/test/host/test_haptic.cpp b/libs/hardware/HapticManager/test/host/test_haptic.cpp
+--- a/libs/hardware/HapticManager/test/host/test_haptic.cpp
++++ b/libs/hardware/HapticManager/test/host/test_haptic.cpp
+@@ -1,14 +1,23 @@
++#include <Arduino.h>
++#include <BoardConfig.h>
++#include <HapticManager.h>
++#include <InputManager.h>
++
++#include <algorithm>
+ #include <cassert>
++#include <climits>
+ #include <cstdio>
+-#include <climits>
+-#include <HapticManager.h>
+-#include <BoardConfig.h>
+-#include <Arduino.h>
+-#include <InputManager.h>
+-#include <algorithm>
++
++#include "AllocationCounter.h"
+ #if FREEINK_CAP_HAPTIC
++#include <driver/timer.h>
++#include <esp_log.h>
+ #include <esp_timer.h>
+ #include <freertos/semphr.h>
++
++#include "../../src/HapticCutoff.h"
++
++static SemaphoreHandle_t managerMutex = nullptr;
+ #endif
+ 
+ int main(int argc, char**) {
+@@ -18,69 +27,103 @@
+     failMutex = true;
+     assert(!haptic.begin());
+     assert(!haptic.pulse());
+-    haptic.stop(); haptic.end(); haptic.setEnabled(false);
++    haptic.stop();
++    haptic.end();
++    haptic.setEnabled(false);
+     assert(!haptic.present() && !haptic.isPlaying());
+     std::puts("Haptic mutex allocation failure passed");
+     return 0;
+   }
+   static_assert(BoardConfig::METALIO_EINK4.haptic.gpio == 44);
+   assert(haptic.supported() && !haptic.present());
+-  assert(!haptic.pulse()); // explicit init
++  assert(!haptic.pulse());  // explicit init
+   failCreate = true;
+   assert(!haptic.begin() && gpioLevels[44] == LOW);
+   failCreate = false;
+   failAttach = true;
+   assert(!haptic.begin());
+   failAttach = false;
++  failHardInit = true;
++  assert(!haptic.begin() && gpioLevels[44] == LOW && !pwmAttached);
++  failHardInit = false;
++  failHardRegister = true;
++  assert(!haptic.begin() && gpioLevels[44] == LOW && !pwmAttached);
++  failHardRegister = false;
++  failHardEnable = true;
++  assert(!haptic.begin() && gpioLevels[44] == LOW && !pwmAttached);
++  failHardEnable = false;
+   assert(haptic.begin());
+-  assert(pwmAttached && pwmPin == 44 && pwmFrequency == 20000 && pwmDuty == 0);
++  assert(pwmAttached && pwmPin == 44 && pwmFrequency == 20000 && motorDuty() == 0);
++
++  const size_t allocations = allocationCalls;
++  for (int i = 0; i < 100; ++i) {
++    assert(haptic.pulse(12));
++    advance(12);
++  }
++  assert(allocationCalls == allocations);
+ 
+   // Consumer policy: neither screen touches nor cover keys start a pulse.
+   std::fill(std::begin(gpioLevels), std::end(gpioLevels), HIGH);
++  gpioLevels[44] = LOW;  // The input fixture must not change the motor output.
+   InputManager input;
+   input.begin();
+   const auto beforeTouch = pwmWrites;
+   for (const auto y : {100, 900}) {
+     Wire.touch = {1, 0, 80, uint8_t(y >> 8), uint8_t(y)};
+-    touchIsr(); fakeNow += 25; input.update();
++    touchIsr();
++    fakeNow += 25;
++    input.update();
+     Wire.touch[0] = 0;
+-    touchIsr(); fakeNow += 25; input.update();
++    touchIsr();
++    fakeNow += 25;
++    input.update();
+   }
+-  assert(pwmWrites == beforeTouch && pwmDuty == 0 && !haptic.isPlaying());
++  assert(pwmWrites == beforeTouch && motorDuty() == 0 && !haptic.isPlaying());
+ 
+   const auto start = fakeNow;
+   assert(haptic.pulse());
+-  assert(fakeNow == start && pwmDuty == 255 && haptic.isPlaying());
+-  advance(34); assert(pwmDuty == 255);
+-  advance(1); assert(pwmDuty == 0 && !haptic.isPlaying());
++  assert(fakeNow == start && motorDuty() == 255 && haptic.isPlaying());
++  advance(34);
++  assert(motorDuty() == 255);
++  advance(1);
++  assert(motorDuty() == 0 && !haptic.isPlaying());
+ 
+   haptic.setIntensity(128);
+-  assert(haptic.pulse(50, 128) && pwmDuty == 64);
+-  haptic.setIntensity(255); assert(pwmDuty == 128);
+-  haptic.setIntensity(0); assert(pwmDuty == 0 && haptic.isPlaying());
++  assert(haptic.pulse(50, 128) && motorDuty() == 64);
++  haptic.setIntensity(255);
++  assert(motorDuty() == 128);
++  haptic.setIntensity(0);
++  assert(motorDuty() == 0 && haptic.isPlaying());
+   haptic.stop();
+   haptic.setIntensity(255);
+ 
+   HapticManager::Step pattern[] = {{20, 100}, {30, 0}, {40, 200}};
+   assert(haptic.play(pattern, 3, 2));
+-  pattern[0].intensity = 1; // playback owns its copy
+-  advance(20); assert(pwmDuty == 0 && haptic.isPlaying());
+-  advance(30); assert(pwmDuty == 200);
+-  advance(40); assert(pwmDuty == 100); // repeat uses original copied value
+-  advance(90); assert(pwmDuty == 0 && !haptic.isPlaying());
++  pattern[0].intensity = 1;  // playback owns its copy
++  advance(20);
++  assert(motorDuty() == 0 && haptic.isPlaying());
++  advance(30);
++  assert(motorDuty() == 200);
++  advance(40);
++  assert(motorDuty() == 100);  // repeat uses original copied value
++  advance(90);
++  assert(motorDuty() == 0 && !haptic.isPlaying());
+ 
+   assert(haptic.pulse(100, 50));
+   advance(10);
+   assert(haptic.pulse(60, 200));
+   const auto replacementDue = fakeTimer.due;
+-  fakeTimer.callback(fakeTimer.arg); // queued callback from replaced pattern
+-  assert(pwmDuty == 200 && fakeTimer.due == replacementDue);
+-  advance(60); assert(pwmDuty == 0);
++  fakeTimer.callback(fakeTimer.arg);  // queued callback from replaced pattern
++  assert(motorDuty() == 200 && fakeTimer.due == replacementDue);
++  advance(60);
++  assert(motorDuty() == 0);
+ 
+   const HapticManager::Step delayed[] = {{10, 255}, {10, 0}, {100, 128}};
+   assert(haptic.play(delayed, 3, 2));
+-  advance(150); assert(pwmDuty == 128); // skip expired phases, including a repeat
+-  advance(100); assert(!haptic.isPlaying() && pwmDuty == 0);
++  advance(150);
++  assert(motorDuty() == 128);  // skip expired phases, including a repeat
++  advance(100);
++  assert(!haptic.isPlaying() && motorDuty() == 0);
+ 
+   assert(haptic.pulse(100));
+   const auto due = fakeTimer.due;
+@@ -91,24 +134,134 @@
+   assert(!haptic.play(delayed, 33));
+   assert(!haptic.play(delayed, 3, 0));
+   assert(!haptic.pulse(0));
+-  assert(pwmDuty == 255 && fakeTimer.due == due);
++  assert(motorDuty() == 255 && fakeTimer.due == due);
+   haptic.setEnabled(false);
+-  assert(!haptic.isPlaying() && pwmDuty == 0 && !haptic.pulse());
++  assert(!haptic.isPlaying() && motorDuty() == 0 && !haptic.pulse());
+   haptic.setEnabled(true);
+   assert(!haptic.isPlaying());
+ 
+   failStart = true;
+-  assert(!haptic.pulse() && !haptic.isPlaying() && pwmDuty == 0);
++  assert(!haptic.pulse() && !haptic.isPlaying() && motorDuty() == 0);
+   failStart = false;
+   assert(haptic.play(delayed, 3));
+   failStart = true;
+-  advance(10); // failure when transitioning to the next step
+-  assert(!haptic.isPlaying() && pwmDuty == 0);
++  advance(10);  // failure when transitioning to the next step
++  assert(!haptic.isPlaying() && motorDuty() == 0);
+   failStart = false;
+   failWrite = true;
+   assert(!haptic.pulse() && !haptic.present() && !pwmAttached && gpioLevels[44] == LOW);
+   failWrite = false;
+   assert(haptic.begin());
++
++  // No shared timer task runs for 2 seconds. Physical OFF is independent of
++  // that task, while the pattern state is cleaned up only when it resumes.
++  assert(haptic.pulse(16));
++  const auto writesBeforeDeadline = pwmWrites;
++  advanceHardware(15);
++  assert(motorDuty() == 255);
++  advanceHardware(1);
++  assert(motorDuty() == 0 && pwmWrites == writesBeforeDeadline && haptic.isPlaying());
++  advanceHardware(2000);
++  assert(motorDuty() == 0);
++  advance(0);
++  assert(!haptic.isPlaying());
++
++  // A contended manager mutex cannot delay the cutoff or resurrect the output.
++  assert(haptic.pulse(12));
++  failTake = true;
++  advanceHardware(12);
++  assert(motorDuty() == 0);
++  advance(0);
++  for (int i = 0; i < 3; ++i) advance(20);
++  assert(!fakeTimer.armed && motorDuty() == 0 && !haptic.pulse(12));
++  failTake = false;
++  assert(haptic.begin() && !haptic.isPlaying());
++
++  // The LEDC API is allowed to block only behind an inactive pad. A write that
++  // returns after the absolute deadline must never energize an expired step.
++  writeHook = [] {
++    assert(motorDuty() == 0);
++    advanceHardware(500);
++    assert(motorDuty() == 0);
++  };
++  assert(!haptic.pulse(12) && motorDuty() == 0 && !haptic.isPlaying());
++  writeHook = nullptr;
++  assert(haptic.pulse(12));
++  advance(12);
++
++  // Real lock owner: callbacks run while play() is still inside ledcWrite().
++  // Exhausting callback retries must not strand a cancellation on owner exit.
++  writeHook = [] {
++    assert(motorDuty() == 0);
++    advance(12);
++    for (int i = 0; i < 3; ++i) advance(20);
++    assert(!fakeTimer.armed && motorDuty() == 0);
++  };
++  assert(!haptic.pulse(12) && !haptic.isPlaying() && motorDuty() == 0);
++  writeHook = nullptr;
++  assert(haptic.begin());
++
++  // An explicit stop racing with the end of a prepared PWM write invalidates
++  // its generation, even if the old deadline is still in the future.
++  const auto generation = freeink::haptic_cutoff::prepare();
++  haptic.stop();
++  assert(!freeink::haptic_cutoff::start(esp_timer_get_time() + 100000, generation));
++  assert(motorDuty() == 0);
++  writeHook = [] { HapticManager::getInstance().stop(); };
++  assert(!haptic.pulse(100) && motorDuty() == 0);
++  writeHook = nullptr;
++
++  // stop() latching after the owner's exit check, just before its release,
++  // must not leave the pattern running or reject the next request.
++  giveHook = [](SemaphoreHandle_t mutex) { managerMutex = mutex; };
++  assert(!haptic.isPlaying() && managerMutex);
++  giveHook = [](SemaphoreHandle_t mutex) {
++    if (mutex != managerMutex) return;
++    giveHook = nullptr;
++    failTake = true;  // The owner still holds the lock.
++    HapticManager::getInstance().stop();
++    failTake = false;
++  };
++  assert(haptic.pulse(100) && !giveHook);
++  assert(motorDuty() == 0 && !fakeTimer.armed && !haptic.isPlaying());
++  assert(haptic.pulse(12) && motorDuty() == 255);
++  advance(12);
++  assert(motorDuty() == 0);
++  assert(haptic.pulse(100));
++  advanceHardware(10);
++  assert(haptic.pulse(22));
++  hardIsr(hardIsrArg);  // stale pending CPU interrupt, peripheral event cleared
++  assert(motorDuty() == 255);
++  advanceHardware(22);
++  assert(motorDuty() == 0);
++  advance(0);
++
++  // If interrupts themselves are masked, record lateness; never claim a hard
++  // bound under global interrupt masking. The ISR shuts off as soon as allowed.
++  assert(haptic.pulse(12));
++  hardInterruptsEnabled = false;
++  advanceHardware(20);
++  assert(motorDuty() == 255);
++  hardInterruptsEnabled = true;
++  serviceHardware();
++  assert(motorDuty() == 0);
++  uint32_t cutoffs = 0, cutoffLate = 0;
++  freeink::haptic_cutoff::diagnostics(cutoffs, cutoffLate);
++  assert(cutoffs > 100 && cutoffLate >= 8000);
++  advance(0);
++
++  // The consumer gets a bounded idle snapshot and logs after the lock release.
++  advance(5000);
++  HapticManager::Diagnostics diagnostics;
++  assert(haptic.pulse(12));
++  assert(!haptic.diagnostics(diagnostics));
++  advance(12);
++  assert(haptic.diagnostics(diagnostics));
++  assert(!haptic.isPlaying() && motorDuty() == 0);
++  assert(diagnostics.cutoffs > 100 && diagnostics.maxCutoffLateUs >= 8000);
++  assert(diagnostics.lateCallbacks > 0 && diagnostics.maxCallbackLateUs >= 2000000);
++  assert(diagnostics.outputFailures > 0 && diagnostics.busyDrops > 0);
++  assert(!haptic.diagnostics(diagnostics));
+ 
+   // Large durations use 64-bit microsecond arithmetic.
+   const HapticManager::Step large{UINT32_MAX, 255};
+@@ -116,23 +269,28 @@
+   assert(fakeTimer.due - esp_timer_get_time() == uint64_t(UINT32_MAX) * 1000);
+   haptic.end();
+   assert(!pwmAttached && gpioLevels[44] == LOW && !haptic.present());
+-  fakeTimer.callback(fakeTimer.arg); // end prevents queued callbacks from driving pin
++  fakeTimer.callback(fakeTimer.arg);  // end prevents queued callbacks from driving pin
+   assert(!pwmAttached && gpioLevels[44] == LOW);
+ 
+   BoardConfig::ACTIVE.haptic = {-1, true, 20000};
+   assert(!haptic.supported() && !haptic.begin());
+   BoardConfig::ACTIVE.haptic = {44, false, 20000};
+-  assert(haptic.begin() && pwmDuty == 255);
+-  assert(haptic.pulse(10, 128) && pwmDuty == 127);
+-  advance(10); assert(pwmDuty == 255);
+-  haptic.end(); assert(gpioLevels[44] == HIGH);
++  assert(haptic.begin() && motorDuty() == 255);
++  assert(haptic.pulse(10, 128) && motorDuty() == 127);
++  advance(10);
++  assert(motorDuty() == 255);
++  haptic.end();
++  assert(gpioLevels[44] == HIGH);
+   std::puts("Haptic pulses, intensity, copied patterns, repeats, replacement, timing, failures and lifecycle passed");
+ #else
+   assert(!haptic.supported() && !haptic.begin() && !haptic.present());
+   assert(!haptic.pulse() && !haptic.play(nullptr, 1));
+-  haptic.setEnabled(false); assert(!haptic.enabled());
+-  haptic.setIntensity(100); assert(haptic.intensity() == 100);
+-  haptic.stop(); haptic.end();
++  haptic.setEnabled(false);
++  assert(!haptic.enabled());
++  haptic.setIntensity(100);
++  assert(haptic.intensity() == 100);
++  haptic.stop();
++  haptic.end();
+   assert(!haptic.isPlaying() && !pwmAttached && pwmWrites == 0);
+   std::puts("Disabled haptic backend passed without timer or PWM dependencies");
+ #endif
+diff --git a/libs/hardware/HapticManager/test/host/test_haptic_plus.cpp b/libs/hardware/HapticManager/test/host/test_haptic_plus.cpp
+new file mode 100644
+--- /dev/null
++++ b/libs/hardware/HapticManager/test/host/test_haptic_plus.cpp
+@@ -0,0 +1,248 @@
++#include <Arduino.h>
++#include <HapticManager.h>
++#include <MetalioPlusBoard.h>
++#include <driver/i2c_master.h>
++#include <esp_timer.h>
++#include <freertos/semphr.h>
++
++#include <cassert>
++#include <cstdio>
++
++#include "AllocationCounter.h"
++
++static bool motorOn() { return (fakeTca[2] & 8) != 0; }
++static SemaphoreHandle_t managerMutex = nullptr;
++
++int main() {
++  auto& haptic = HapticManager::getInstance();
++  assert(haptic.supported() && !haptic.present());
++  assert(!mplus_set_motor(true));
++  assert(haptic.begin() && !motorOn() && !pwmAttached);
++
++  const size_t allocations = allocationCalls;
++  for (int i = 0; i < 100; ++i) {
++    assert(haptic.pulse(12));
++    advance(12);
++  }
++  assert(allocationCalls == allocations);
++
++  // Actual BoardMetalioPlus implementation: cache misses, uncertain writes,
++  // masked writes, same-value retries, and unrelated output preservation.
++  assert(mplus_io_set(MPLUS_IO_PA_EN, true));
++  assert(mplus_set_motor(true) && motorOn());
++  auto before = outputWrites;
++  failOutputWrites = 1;
++  assert(!mplus_set_motor(false) && motorOn());
++  assert(outputWrites == before + 1);
++  assert(mplus_set_motor(false) && !motorOn());
++  assert(outputWrites == before + 2 && (fakeTca[2] & 16));
++  assert(mplus_set_motor(false) && outputWrites == before + 2);
++
++  applyFailedWrite = true;
++  failOutputWrites = 1;
++  assert(!mplus_set_motor(true) && motorOn());  // NACK/timeout does not imply no write
++  before = outputWrites;
++  assert(mplus_set_motor(true) && outputWrites == before + 1);
++  assert(mplus_set_motor(false) && !motorOn());
++  applyFailedWrite = false;
++  failOutputWrites = 1;
++  assert(!mplus_io_p0_update(16, 0));
++  before = outputWrites;
++  assert(mplus_io_p0_update(16, 0) && outputWrites == before + 1);
++  assert(!(fakeTca[2] & 16));
++  assert(!mplus_io_set(16, true));
++
++  // Same timeline as PWM: independent stop, copied pattern, pauses and repeats.
++  assert(haptic.pulse(12) && motorOn());
++  advance(11);
++  assert(motorOn());
++  advance(1);
++  assert(!motorOn() && !haptic.isPlaying());
++  HapticManager::Step pattern[] = {{16, 255}, {35, 0}, {16, 255}};
++  assert(haptic.play(pattern, 3, 2));
++  pattern[0].intensity = 0;
++  advance(16);
++  assert(!motorOn() && haptic.isPlaying());
++  advance(35);
++  assert(motorOn());
++  advance(16);
++  assert(motorOn());
++  advance(67);
++  assert(!motorOn() && !haptic.isPlaying());
++  assert(haptic.pulse(100));
++  advance(10);
++  assert(haptic.pulse(22));
++  const auto due = fakeTimer.due;
++  fakeTimer.callback(nullptr);
++  assert(motorOn() && fakeTimer.due == due);
++  advance(22);
++  assert(!motorOn());
++
++  // ON succeeds, OFF fails: no new ON, then an actual same-value bus retry.
++  assert(haptic.pulse(16));
++  failOff = true;
++  advance(16);
++  assert(motorOn() && !haptic.isPlaying() && !haptic.present() && fakeTimer.armed);
++  const auto onWrites = motorOnWrites;
++  before = outputWrites;
++  assert(!haptic.pulse(12) && !haptic.begin());
++  assert(outputWrites == before && motorOnWrites == onWrites);
++  advance(20);
++  assert(outputWrites == before + 1 && motorOn());
++  failOff = false;
++  advance(20);
++  assert(outputWrites == before + 2 && !motorOn() && haptic.present());
++  assert(!fakeTimer.armed && haptic.pulse(12));
++  advance(12);
++
++  // Exhaustion is finite and remains fail-closed until explicit recovery.
++  assert(haptic.pulse(12));
++  failOff = true;
++  advance(12);
++  before = outputWrites;
++  for (int i = 0; i < 3; ++i) advance(20);
++  assert(outputWrites == before + 3 && !fakeTimer.armed && !haptic.present());
++  advance(1000);
++  assert(outputWrites == before + 3);
++  assert(!haptic.pulse(12));
++  failOff = false;
++  assert(haptic.begin() && !motorOn());
++
++  // Interleaving manager contention must not replenish the OFF retry budget.
++  assert(haptic.pulse(12));
++  failOff = true;
++  advance(12);
++  before = outputWrites;
++  for (int i = 0; i < 3; ++i) {
++    failTake = true;
++    advance(20);
++    failTake = false;
++    advance(20);
++  }
++  assert(outputWrites == before + 3 && !fakeTimer.armed && !haptic.present());
++  failOff = false;
++  assert(haptic.begin() && !motorOn());
++
++  // Board lock contention is bounded and never silently acknowledged.
++  assert(haptic.pulse(12));
++  failRecursiveTake = true;
++  advance(12);
++  assert(motorOn() && !haptic.present());
++  assert(!haptic.pulse(12));
++  failRecursiveTake = false;
++  advance(20);
++  assert(!motorOn() && haptic.present());
++
++  // Manager lock contention must not block ESP_TIMER_TASK either.
++  assert(haptic.pulse(12));
++  failTake = true;
++  advance(12);
++  for (int i = 0; i < 3; ++i) advance(20);
++  assert(!fakeTimer.armed && motorOn());
++  failTake = false;
++  assert(!haptic.present());  // Snapshot sees cancellation; lock exit drains OFF.
++  assert(!motorOn());
++  assert(haptic.begin() && !motorOn());
++
++  // An ON transaction returning after its deadline immediately goes back OFF,
++  // without waiting for the shared timer task to get another turn.
++  motorOnHook = [] { fakeNow += 100; };
++  assert(!haptic.pulse(12) && !motorOn() && !haptic.isPlaying());
++  motorOnHook = nullptr;
++
++  // Model the manager lock held by this production play() call while its bus
++  // write stalls; cancellation must be drained on the owner's task-context exit.
++  motorOnHook = [] {
++    failTake = true;
++    advance(12);
++    for (int i = 0; i < 3; ++i) advance(20);
++    assert(!fakeTimer.armed);
++    failTake = false;
++  };
++  assert(!haptic.pulse(12) && !motorOn() && !haptic.isPlaying());
++  motorOnHook = nullptr;
++  assert(haptic.begin());
++
++  // stop() latching after the owner's exit check, just before its release,
++  // turns the motor OFF on that exit instead of at the step deadline.
++  giveHook = [](SemaphoreHandle_t mutex) { managerMutex = mutex; };
++  assert(!haptic.isPlaying() && managerMutex);
++  giveHook = [](SemaphoreHandle_t mutex) {
++    if (mutex != managerMutex) return;
++    giveHook = nullptr;
++    failTake = true;  // The owner still holds the lock.
++    HapticManager::getInstance().stop();
++    failTake = false;
++  };
++  assert(haptic.pulse(100) && !giveHook);
++  assert(!motorOn() && !fakeTimer.armed && !haptic.isPlaying());
++  assert(haptic.pulse(12) && motorOn());
++  advance(12);
++  assert(!motorOn());
++
++  // Unknown ON outcome must still force OFF, including when OFF also fails.
++  applyFailedWrite = true;
++  failOutputWrites = 2;
++  assert(!haptic.pulse(12) && !haptic.isPlaying() && !haptic.present());
++  assert(!haptic.pulse(12));
++  applyFailedWrite = false;
++  advance(20);
++  assert(!motorOn() && haptic.present());
++
++  // A pause failure cancels the rest of the pattern, not a later ON step.
++  const HapticManager::Step pause[] = {{12, 255}, {35, 0}, {12, 255}};
++  assert(haptic.play(pause, 3));
++  failOff = true;
++  advance(12);
++  const auto pauseOnWrites = motorOnWrites;
++  failOff = false;
++  advance(20);
++  advance(100);
++  assert(!motorOn() && !haptic.isPlaying() && motorOnWrites == pauseOnWrites);
++
++  assert(haptic.pulse(12));
++  failOff = true;
++  haptic.setEnabled(false);
++  assert(!haptic.isPlaying() && !haptic.pulse(12));
++  haptic.setEnabled(true);
++  assert(!haptic.pulse(12));
++  failOff = false;
++  advance(20);
++  assert(!motorOn());
++
++  // end() preserves OFF recovery even though the public lifecycle is closed.
++  assert(haptic.pulse(12));
++  failOff = true;
++  haptic.end();
++  assert(!haptic.present() && fakeTimer.armed && !haptic.begin());
++  failOff = false;
++  advance(20);
++  assert(!motorOn() && !haptic.present() && haptic.begin());
++  fakeTimer.callback(nullptr);
++  assert(!motorOn());
++
++  // Timer failures never authorize ON and must retain an unconfirmed OFF fault.
++  failStart = true;
++  const auto starts = motorOnWrites;
++  assert(!haptic.pulse(12) && !motorOn() && motorOnWrites == starts);
++  failStart = false;
++  assert(haptic.pulse(12));
++  failOff = true;
++  failStart = true;
++  advance(12);
++  assert(!fakeTimer.armed && !haptic.present() && !haptic.pulse(12));
++  failOff = failStart = false;
++  assert(haptic.begin() && !motorOn());
++
++  // Re-begin must confirm OFF, including a board latch dirtied by another user.
++  haptic.end();
++  assert(mplus_set_motor(true));
++  failOff = true;
++  assert(!haptic.begin() && !haptic.present() && !haptic.pulse(12));
++  failOff = false;
++  advance(20);
++  assert(haptic.begin() && !motorOn());
++  haptic.end();
++  assert(!pwmAttached && pwmWrites == 0);
++  std::puts("S31 actual board/cache + haptic timer, fault, bounded retry and lifecycle tests passed");
++}

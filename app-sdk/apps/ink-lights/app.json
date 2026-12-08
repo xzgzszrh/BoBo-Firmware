@@ -1,0 +1,15 @@
+{
+  "id": "ink-lights",
+  "name": "关灯",
+  "name_zh_hant": "關燈",
+  "name_en": "Lights Out",
+  "version": "2.0.1",
+  "api": 7,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "fun",
+  "developer": "BoBoOS",
+  "description": "点一盏灯切换它和相邻的灯，把整盘关掉。3×3 到 6×6，一定有解，可提示、撤销，记录最少步数。",
+  "permissions": []
+}

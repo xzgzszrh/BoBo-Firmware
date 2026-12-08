@@ -1,0 +1,25 @@
+{
+  "name": "BoboLua",
+  "version": "0.1.0",
+  "description": "BoBo light-app runtime: Lua 5.5.1 (MIT, lua/LICENSE) behind the API 7 bindings. Portable core: no Arduino or ESP-IDF types.",
+  "license": "MIT",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "srcDir": ".",
+    "includeDir": "include",
+    "srcFilter": [
+      "+<src/*.cpp>",
+      "+<lua/*.c>",
+      "-<lua/lua.c>",
+      "-<lua/luac.c>",
+      "-<lua/linit.c>",
+      "-<lua/liolib.c>",
+      "-<lua/loslib.c>",
+      "-<lua/loadlib.c>",
+      "-<lua/ldblib.c>",
+      "-<lua/lcorolib.c>"
+    ],
+    "flags": ["-Ilua", "-DLUAI_MAXCCALLS=120"]
+  }
+}

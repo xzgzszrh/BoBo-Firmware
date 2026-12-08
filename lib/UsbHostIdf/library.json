@@ -1,0 +1,13 @@
+{
+  "name": "UsbHostIdf",
+  "version": "5.5.5",
+  "description": "ESP-IDF v5.5.5's USB host stack (components/usb at b774170ff46c393eeb5e495ea37936038d3f4f4f, unmodified) built with CONFIG_USB_HOST_CONTROL_TRANSFER_MAX_SIZE 4096; its objects replace the Arduino libs' prebuilt libusb.a (256).",
+  "license": "Apache-2.0",
+  "frameworks": "arduino",
+  "platforms": "espressif32",
+  "build": {
+    "libArchive": false,
+    "srcFilter": ["+<*>", "-<idf/>"],
+    "flags": ["-include UsbHostIdfConfig.h"]
+  }
+}

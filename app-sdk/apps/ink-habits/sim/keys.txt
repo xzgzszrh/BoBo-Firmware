@@ -1,0 +1,18 @@
+# ink-habits (习惯打卡) with the side keys only: up = 上一页, down = 下一页, long down = 确定, long up = back.
+# The host keeps the 确定 key for itself with API 7 apps (luasim logs "key not lent"); kit.lua maps long down
+# to it. After a page change by key the first item that does something has the focus.
+key down
+shot k01-empty-focus
+key down long
+shot k02-form
+key down long
+key up
+key down long
+shot k03-one-habit
+key down long
+shot k04-checked
+key down
+key down long
+shot k05-detail
+key up long
+shot k06-back

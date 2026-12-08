@@ -1,0 +1,15 @@
+{
+  "id": "ink-sudoku",
+  "name": "数独",
+  "name_zh_hant": "數獨",
+  "name_en": "Sudoku",
+  "version": "2.0.1",
+  "api": 7,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "fun",
+  "developer": "BoBoOS",
+  "description": "离线出题的 9×9 数独，简单 / 中等 / 困难三档，唯一解。笔记、冲突标记、撤销、提示，记录各档最快用时。",
+  "permissions": []
+}

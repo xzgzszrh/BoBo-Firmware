@@ -1,0 +1,11 @@
+{
+  "id": "hello-ui",
+  "name": "你好 ui.json",
+  "name_en": "Hello ui.json",
+  "version": "0.1.0",
+  "api": 1,
+  "min_firmware_build": 193,
+  "description": "最小的 ui.json 应用：只用 BoBo 内置的天气和地址工具，不写代码、不需要 mcp.json",
+  "category": "tools",
+  "ui": "ui.json"
+}

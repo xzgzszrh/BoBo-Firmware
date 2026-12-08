@@ -1,0 +1,17 @@
+# Ignore all font directories except those committed to the repo.
+# Fonts like NotoSansCJK are downloaded on demand by build-sd-fonts.py.
+*
+!.gitignore
+!NotoSans/
+!NotoSans/**
+!OpenDyslexic/
+!OpenDyslexic/**
+# UI face: license and provenance only; scripts/generate_system_fonts.py
+# fetches the font itself into tools/cache/.
+!NotoSansSC/
+!NotoSansSC/OFL.txt
+!NotoSansSC/UPSTREAM.txt
+# UI fallback face (glyphs ZhongYaSong lacks): license and provenance only.
+!SourceHanSerifSC/
+!SourceHanSerifSC/OFL.txt
+!SourceHanSerifSC/UPSTREAM.txt

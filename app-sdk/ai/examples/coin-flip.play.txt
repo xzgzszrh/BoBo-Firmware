@@ -1,0 +1,26 @@
+# 首屏 → 抛（立起来 → 揭晓）→ 连抛 10 次 → 记录 → 清空（取消 / 确认）→ 返回 → 重启恢复 → 按键操作
+shot 01-home
+tap_id flip
+shot 02-flipping
+wait 400
+shot 03-result
+tap_id ten
+shot 04-ten
+tap_id kt 1
+shot 05-records
+tap_id kt 1
+shot 06-clear-dialog
+tap_id dlg 1
+tap_id kt 1
+tap_id dlg 2
+shot 07-cleared
+tap_id kb
+tap_id coin
+wait 400
+restart
+shot 08-restarted
+key down
+key down
+key down long
+wait 400
+shot 09-keys

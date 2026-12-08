@@ -1,0 +1,22 @@
+key up
+key down long
+key up long
+key up double
+key left
+key right double
+key confirm
+key confirm long
+key confirm double
+cover
+key up
+uncover
+key down
+tap 1 10
+key up
+key confirm
+key down long
+key up long
+key left
+tap 2 10
+key down long
+tap 3 10

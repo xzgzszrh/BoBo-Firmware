@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BoBo Apps · 导入应用</title>
+    <style>
+      :root { --font-color: #333; --bg: #f5f5f5; --title-color: #2c3e50; --card-bg: #fff; --label-color: #7f8c8d;
+              --border-color: #eee; --accent-color: rgb(110, 154, 130); --bad: #c0392b; }
+      @media (prefers-color-scheme: dark) {
+        :root { --font-color: #f5f5f5; --bg: #333; --title-color: #ecf0f1; --card-bg: #444; --label-color: #bdc3c7;
+                --border-color: #555; color-scheme: dark; }
+      }
+      body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 800px;
+             margin: 0 auto; padding: 20px; background: var(--bg); color: var(--font-color); }
+      h1 { color: var(--title-color); border-bottom: 2px solid var(--accent-color); padding-bottom: 10px; }
+      h2 { color: var(--title-color); margin-top: 0; font-size: 1.1em; }
+      .card { background: var(--card-bg); border-radius: 8px; padding: 20px; margin: 15px 0;
+              box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); }
+      .nav-links { margin: 20px 0; display: flex; gap: 10px; flex-wrap: wrap; }
+      .nav-links a { padding: 10px 20px; color: var(--font-color); text-decoration: none; border-radius: 4px; }
+      .nav-links a.active { background: var(--accent-color); color: #fff; }
+      #drop { border: 2px dashed var(--accent-color); border-radius: 8px; padding: 28px; text-align: center; cursor: pointer; }
+      #drop.over { background: rgba(110, 154, 130, 0.15); }
+      .muted { color: var(--label-color); font-size: 0.9em; }
+      .row { padding: 10px 0; border-bottom: 1px solid var(--border-color); display: flex; gap: 12px; align-items: flex-start; }
+      .row:last-child { border-bottom: none; }
+      .row .main { flex: 1; }
+      .ok { color: #27ae60; font-weight: 600; }
+      .bad { color: var(--bad); font-weight: 600; }
+      button { background: none; border: 1px solid var(--label-color); color: var(--font-color); border-radius: 4px;
+               padding: 4px 10px; cursor: pointer; }
+      progress { width: 100%; }
+      code { font-size: 0.95em; }
+    </style>
+  </head>
+  <body>
+    <h1>导入应用 · Import apps</h1>
+    <div class="nav-links">
+      <a href="/">Home</a>
+      <a href="/apps" class="active">Apps</a>
+    </div>
+
+    <div class="card">
+      <h2>上传应用包 Upload a package</h2>
+      <div id="drop">把 <code>bobo pack</code> 生成的 <code>.zip</code> 拖到这里，或点击选择文件<br />
+        <span class="muted">Drop a store package (.zip, at most 2 MB) here or click to choose</span></div>
+      <input type="file" id="file" accept=".zip" multiple hidden />
+      <p id="status" class="muted"></p>
+      <progress id="progress" value="0" max="100" hidden></progress>
+      <p class="muted">上传只是把包放进 TF 卡的 <code id="folder">/apps-import</code>。要在设备上打开
+        「应用商店 › 导入」，点「安装」并确认才会安装。本地导入的应用没有经过商店审核，只安装你信任的应用。<br />
+        Uploading only puts the package on the SD card. Install it on the device: App Store › Import.</p>
+    </div>
+
+    <div class="card">
+      <h2>待导入的包 Packages <span id="board" class="muted"></span></h2>
+      <div id="list" class="muted">…</div>
+    </div>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.ceil(n / 1024) + ' KB');
+
+      async function load() {
+        try {
+          const r = await fetch('/api/apps/import');
+          const d = await r.json();
+          $('folder').textContent = d.folder;
+          $('board').textContent = `(${d.board}, API ${d.api})`;
+          if (!d.packages.length) { $('list').textContent = '还没有包 · No packages yet'; return; }
+          $('list').innerHTML = d.packages.map((p) => `
+            <div class="row"><div class="main">
+              <b>${esc(p.name || p.id || p.file)}</b> ${esc(p.version)} <span class="muted">${esc(p.id)} · ${esc(p.file)} · ${kb(p.size)}</span><br />
+              ${p.ok ? `<span class="ok">可以安装 Ready</span> <span class="muted">安装 ${kb(p.installSize)}${p.elfApi ? ' · ELF API ' + p.elfApi : ''}${p.installed ? ' · 已装 ' + esc(p.installed) : ''}</span>`
+                     : `<span class="bad">不能安装</span> ${p.problems.map(esc).join('；')}`}
+            </div>${p.zip ? `<button data-file="${esc(p.file)}">删除</button>` : ''}</div>`).join('');
+          document.querySelectorAll('#list button').forEach((b) => (b.onclick = () => remove(b.dataset.file)));
+        } catch (e) { $('list').textContent = '读取失败 · ' + e; }
+      }
+
+      async function remove(file) {
+        if (!confirm('删除 ' + file + '？')) return;
+        await fetch('/api/apps/import/delete?file=' + encodeURIComponent(file), { method: 'POST' });
+        load();
+      }
+
+      function upload(files) {
+        const queue = [...files];
+        const next = () => {
+          const f = queue.shift();
+          if (!f) { load(); return; }
+          if (!/\.zip$/i.test(f.name)) { $('status').textContent = f.name + '：只接受 .zip'; next(); return; }
+          if (f.size > 2 * 1048576) { $('status').textContent = f.name + '：超过 2 MB'; next(); return; }
+          const form = new FormData();
+          form.append('package', f, f.name);
+          const xhr = new XMLHttpRequest();
+          xhr.open('POST', '/api/apps/import');
+          $('progress').hidden = false;
+          xhr.upload.onprogress = (e) => { if (e.lengthComputable) $('progress').value = (e.loaded * 100) / e.total; };
+          xhr.onload = () => {
+            $('progress').hidden = true;
+            let d = {};
+            try { d = JSON.parse(xhr.responseText); } catch (e) {}
+            if (d.ok) {
+              const p = d.package;
+              $('status').innerHTML = `${esc(f.name)}：已上传。` + (p.ok ? '<span class="ok">可以安装</span>，在设备「应用商店 › 导入」里安装。'
+                : '<span class="bad">不能安装</span>：' + p.problems.map(esc).join('；'));
+            } else $('status').textContent = f.name + '：' + (d.message || xhr.statusText);
+            next();
+          };
+          xhr.onerror = () => { $('progress').hidden = true; $('status').textContent = f.name + '：上传失败'; next(); };
+          $('status').textContent = '上传 ' + f.name + '…';
+          xhr.send(form);
+        };
+        next();
+      }
+
+      const drop = $('drop');
+      drop.onclick = () => $('file').click();
+      $('file').onchange = (e) => upload(e.target.files);
+      drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+      drop.ondragleave = () => drop.classList.remove('over');
+      drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); upload(e.dataTransfer.files); };
+      load();
+    </script>
+  </body>
+</html>

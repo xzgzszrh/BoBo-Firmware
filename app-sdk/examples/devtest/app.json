@@ -1,0 +1,9 @@
+{
+  "id": "bobo-devtest",
+  "name": "开发测试",
+  "name_en": "Dev test",
+  "version": "0.1.0",
+  "api": 6,
+  "description": "开发工具自测：浮点与 64 位运算、长日志、键盘、故意崩溃（bobo.py crash --symbolize）",
+  "elf": "app.elf"
+}

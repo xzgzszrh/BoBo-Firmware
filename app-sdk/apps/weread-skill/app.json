@@ -1,0 +1,33 @@
+{
+  "id": "weread-skill",
+  "name": "微信读书",
+  "name_en": "WeRead",
+  "name_zh_hant": "微信讀書",
+  "version": "1.1.0",
+  "api": 2,
+  "category": "阅读",
+  "developer": "BoBo",
+  "description": "在阅读器上打开微信读书书架、阅读和管理下载的书；连接官方 Skill 后，BoBo AI 还能查询书架、进度和划线。",
+  "details": "设备商店只安装用于开启固件阅读功能的清单，不下载阅读器程序。AI 工具使用同一应用在 BoBo 网站「应用与连接」中设置的 API Key，与设备上的阅读登录分开。",
+  "features": [
+    "微信读书书架与阅读",
+    "阅读进度、下载和离线阅读",
+    "AI 查询阅读统计、划线和想法",
+    "搜书、热门划线与书评"
+  ],
+  "permissions": [
+    "网络：访问微信读书；AI 工具由 BoBo 云端转发至官方 Skill",
+    "账号：Skill API Key 在 BoBo 网站填写并加密保存",
+    "AI 工具只读，不会改动书架、进度或笔记"
+  ],
+  "changelog": "1.1.0：合并设备阅读入口与原微信读书 Skill；已有连接和 API Key 继续使用。",
+  "mcp": "mcp.json",
+  "settings": [
+    {
+      "key": "apiKey",
+      "label": "微信读书 Skill API Key",
+      "secret": true,
+      "hint": "在 https://weread.qq.com/r/weread-skills 获取，以 wrk- 开头"
+    }
+  ]
+}

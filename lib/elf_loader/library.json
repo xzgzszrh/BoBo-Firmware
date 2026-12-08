@@ -1,0 +1,13 @@
+{
+  "name": "elf_loader",
+  "version": "1.3.5",
+  "description": "Espressif ELF loader (esp-iot-solution components/elf_loader), vendored for BoBo ELF apps",
+  "license": "Apache-2.0",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "includeDir": "include",
+    "srcFilter": ["+<*.c>", "-<arch/>"],
+    "flags": ["-include elf_loader_config.h", "-Wno-unused-variable"]
+  }
+}

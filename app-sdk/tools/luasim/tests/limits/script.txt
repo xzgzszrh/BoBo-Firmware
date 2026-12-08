@@ -1,0 +1,8 @@
+# Expected: budget, memory and runtime errors (3 failures), then a clean exit.
+key up
+restart
+key down
+restart
+tap 10 10
+restart
+swipe left

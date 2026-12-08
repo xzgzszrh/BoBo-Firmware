@@ -1,0 +1,134 @@
+{
+  "items": [
+    {
+      "id": "weather-plus",
+      "name": "天气加强",
+      "nameEn": "Weather Plus",
+      "version": "1.2.0",
+      "summary": "七天预报和降水提醒",
+      "category": "lifestyle",
+      "description": "墨水屏上的天气。",
+      "features": ["七天预报", "降水\n提醒", ""],
+      "permissions": ["网络"],
+      "developer": "BoBo",
+      "updatedAt": "2026-11-18T10:00:00Z",
+      "downloads": 12,
+      "rating": {"avg": 4.46, "count": 9},
+      "minFirmwareBuild": 194,
+      "api": 5,
+      "needsSetup": false,
+      "files": [
+        {"path": "app.json", "url": "/api/store/v1/files/weather-plus/1.2.0/app.json", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "size": 512},
+        {"path": "ui.json", "url": "/api/store/v1/files/weather-plus/1.2.0/ui.json", "sha256": "2222222222222222222222222222222222222222222222222222222222222222", "size": 2048},
+        {"path": "icon.bin", "url": "/api/store/v1/files/weather-plus/1.2.0/icon-40.bin", "sha256": "3333333333333333333333333333333333333333333333333333333333333333", "size": 200}
+      ]
+    },
+    {
+      "id": "notes",
+      "name": "便签",
+      "version": "1.2.0",
+      "category": "an-unknown-slug",
+      "categoryLabel": "新分类",
+      "api": 6,
+      "files": [
+        {"path": "app.json", "url": "/api/store/v1/files/notes/1.2.0/app.json", "sha256": "4444444444444444444444444444444444444444444444444444444444444444", "size": 300},
+        {"path": "mcp.json", "url": "/api/store/v1/files/notes/1.2.0/mcp.json", "sha256": "5555555555555555555555555555555555555555555555555555555555555555", "size": 900}
+      ]
+    },
+    {
+      "id": "Bad_ID",
+      "version": "1.0.0",
+      "files": [{"path": "app.json", "url": "/x", "sha256": "6666666666666666666666666666666666666666666666666666666666666666", "size": 10}]
+    },
+    {
+      "id": "no-manifest",
+      "version": "1.0.0",
+      "files": [{"path": "ui.json", "url": "/x", "sha256": "6666666666666666666666666666666666666666666666666666666666666666", "size": 10}]
+    }
+  ],
+  "mine": [
+    {
+      "id": "notes",
+      "name": "便签",
+      "version": "1.3.0",
+      "private": true,
+      "status": "pending",
+      "api": 6,
+      "changelog": "新增标签",
+      "files": [
+        {"path": "app.json", "url": "/api/store/v1/files/notes/1.3.0/app.json", "sha256": "7777777777777777777777777777777777777777777777777777777777777777", "size": 310},
+        {"path": "mcp.json", "url": "/api/store/v1/files/notes/1.3.0/mcp.json", "sha256": "8888888888888888888888888888888888888888888888888888888888888888", "size": 950}
+      ]
+    },
+    {
+      "id": "my-timer",
+      "name": "我的计时器",
+      "version": "0.1.0",
+      "private": true,
+      "status": "private",
+      "api": 6,
+      "generatedBy": {"kind": "ai", "model": "unknown"},
+      "files": [
+        {"path": "app.json", "url": "https://store.example.invalid/api/store/v1/files/my-timer/0.1.0/app.json?exp=1795737600&sig=0123456789abcdef0123456789abcdef", "sha256": "9999999999999999999999999999999999999999999999999999999999999999", "size": 200},
+        {"path": "app.elf", "url": "/api/store/v1/files/my-timer/0.1.0/elf/s3/app.elf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "size": 40000}
+      ]
+    },
+    {
+      "id": "rejected-one",
+      "version": "2.0.0",
+      "private": true,
+      "status": "rejected",
+      "files": [{"path": "app.json", "url": "/r", "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "size": 100}]
+    },
+    {
+      "id": "approved-one",
+      "version": "1.0.0",
+      "private": true,
+      "status": "approved",
+      "files": [{"path": "app.json", "url": "/a", "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "size": 100}]
+    },
+    {
+      "id": "odd-status",
+      "version": "1.0.0",
+      "private": true,
+      "status": "frozen",
+      "files": [{"path": "app.json", "url": "/o", "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "size": 100}]
+    },
+    {
+      "id": "too-new",
+      "version": "1.0.0",
+      "private": true,
+      "status": "private",
+      "api": 7,
+      "files": [{"path": "app.json", "url": "/t", "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "size": 100}]
+    },
+    {
+      "id": "needs-201",
+      "version": "1.0.0",
+      "private": true,
+      "status": "pending",
+      "minFirmwareBuild": 201,
+      "files": [{"path": "app.json", "url": "/n", "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "size": 100}]
+    },
+    {
+      "id": "my-timer",
+      "version": "0.0.9",
+      "private": true,
+      "status": "private",
+      "files": [{"path": "app.json", "url": "/d", "sha256": "9999999999999999999999999999999999999999999999999999999999999999", "size": 100}]
+    },
+    {
+      "id": "unsafe-path",
+      "version": "1.0.0",
+      "private": true,
+      "status": "private",
+      "files": [
+        {"path": "app.json", "url": "/u", "sha256": "1212121212121212121212121212121212121212121212121212121212121212", "size": 100},
+        {"path": "../evil.bin", "url": "/u2", "sha256": "1212121212121212121212121212121212121212121212121212121212121212", "size": 100}
+      ]
+    },
+    "not an object"
+  ],
+  "nextCursor": null,
+  "someFutureKey": {"ignored": true}
+}

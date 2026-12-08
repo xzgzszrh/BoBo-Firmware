@@ -1,0 +1,44 @@
+BoBoOS device diagnostics (Metalio ESP32-S3 / ESP32-S31)
+=======================================================
+
+Use Settings > System > Diagnostics & feedback on the device. For a public bug
+report, provide the board, firmware commit, SDK pin, relevant action and a short
+redacted error. Do not send account IDs, credentials, voice recordings, books,
+SD listings, screenshots of account pages or a full serial log.
+
+Prefer an offline diagnostic snapshot. Its device, battery, memory and status
+fields are for troubleshooting; review even a decoded snapshot before sharing.
+The read-only USB switch does not authorize uploads. If your firmware offers an
+optional support submission, review the destination and attachments on device.
+Leave sensitive attachments off and cancel if the destination is not intended.
+
+USB export
+----------
+The USB diagnostic switch is off at boot, user-controlled and not writable via
+USB. Enabling it authorizes only a read-only safe snapshot. Send BOBO_DIAG plus
+newline (CMD:BOBO_DIAG is also accepted). Terminal settings: 115200 baud, 8 data
+bits, no parity, 1 stop bit, no flow control; native USB CDC may ignore baud.
+This is an on-demand snapshot of observed safe events, not a continuous live
+log stream. No network probe or account operation
+is performed. Repeated commands during an export are ignored. No credential
+export verb exists. USB Drive owns the SD card exclusively: diagnostics is
+stopped/commands are not processed in that loop, and no SD export is offered.
+
+Frames are newline-delimited ASCII:
+  BOBO_DIAG_BEGIN:1:<total JSON bytes>
+  BOBO_DIAG_DATA:<byte offset>:<lowercase hex, at most 32 JSON bytes>
+  ...
+  BOBO_DIAG_END:<total JSON bytes>
+
+Only decode DATA frames with exact consecutive offsets inside matching BEGIN/
+END frames. All other legacy logs must be discarded, not copied between markers.
+The total is below 4096 bytes. One <=112-byte frame is written per loop only when
+TX capacity is available; abandoned output expires after 10 seconds. A short
+write never receives an END frame. Input uses the existing bounded, nonblocking
+serial line receiver. Disconnect, new BEGIN, missing/duplicate offsets or absent
+END invalidates an export. Never upload the whole serial capture as diagnostics.
+
+Offline decoder (no device connection or network):
+  python scripts/decode_support_diag.py < serial-capture.txt > snapshot.json
+Offline tests (g++/clang++ runs the native ring test; WSL is supported):
+  python3 test/test_support_diagnostics.py

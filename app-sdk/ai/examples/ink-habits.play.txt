@@ -1,0 +1,54 @@
+# ink-habits (习惯打卡): empty -> add (preset, goal) -> add (keyboard name) -> check today -> detail (calendar, late
+# check-in, months) -> edit -> resume -> delete -> help
+shot 01-empty
+tap_id add
+shot 02-form-new
+tap_id preset 2
+tap_id inc
+shot 03-form-filled
+tap_id save
+shot 04-one-habit
+tap_id kt 1
+tap_id custom
+text Swim
+tap_id dec
+tap_id dec
+shot 05-form-keyboard-name
+tap_id save
+tap_id kt 1
+tap_id preset 1
+tap_id save
+shot 06-three-habits
+tap_id check 1
+tap_id check 3
+shot 07-checked
+tap_id habit 1
+shot 08-detail
+tap_id day 20
+tap_id day 19
+tap_id day 18
+tap_id day 25
+shot 09-late-checkins
+tap_id prev
+shot 10-previous-month
+tap_id next
+tap_id kt 1
+shot 11-edit
+tap_id preset 7
+tap_id save
+shot 12-renamed-detail
+tap_id kb
+key down
+key down
+key down long
+shot 13-key-check
+restart
+shot 14-resumed
+tap_id habit 2
+tap_id kt 1
+tap_id delete
+shot 15-delete-dialog
+tap_id dlg 2
+shot 16-after-delete
+tap_id kt 2
+shot 17-help

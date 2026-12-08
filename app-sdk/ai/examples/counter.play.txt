@@ -1,0 +1,18 @@
+# 加三次（一次点表盘）→ 减一次 → 清零（取消，再确认）→ 重启恢复 → 按键加一
+shot 01-zero
+tap_id plus
+tap_id dial
+tap_id plus
+tap_id minus
+shot 02-two
+tap_id kt 1
+shot 03-dialog
+tap_id dlg 1
+restart
+shot 04-restored
+key down
+key down long
+shot 05-key
+tap_id kt 1
+tap_id dlg 2
+shot 06-cleared

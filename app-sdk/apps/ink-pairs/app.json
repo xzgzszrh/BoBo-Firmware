@@ -1,0 +1,15 @@
+{
+  "id": "ink-pairs",
+  "name": "记忆配对",
+  "name_zh_hant": "記憶配對",
+  "name_en": "Pairs",
+  "version": "2.0.1",
+  "api": 7,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "fun",
+  "developer": "BoBoOS",
+  "description": "翻开两张牌找相同图案。三种牌数，记录最少步数与星级；不配对的两张留到下次点按才盖回，不靠计时。",
+  "permissions": []
+}

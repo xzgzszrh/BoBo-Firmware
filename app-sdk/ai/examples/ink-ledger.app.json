@@ -1,0 +1,15 @@
+{
+  "id": "ink-ledger",
+  "name": "记账本",
+  "name_zh_hant": "記賬本",
+  "name_en": "Ledger",
+  "version": "2.0.1",
+  "api": 7,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "tools",
+  "developer": "BoBoOS",
+  "description": "一点记一笔：支出 / 收入、分类、备注。按月看合计、分类占比和明细，可改可删，数据只在本机。",
+  "permissions": []
+}

@@ -1,0 +1,8 @@
+# Right swipes from x = 50 and from the middle belong to the app (inside the old 25 % band, outside 5 %).
+swipe right 50 600
+swipe right
+shot app
+# From x = 10: the system's Back. The app gets stop(), not the swipe.
+swipe right 10 600
+# The app has ended: nothing more reaches it.
+swipe left

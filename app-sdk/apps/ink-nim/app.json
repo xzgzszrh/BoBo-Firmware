@@ -1,0 +1,15 @@
+{
+  "id": "ink-nim",
+  "name": "拿石子",
+  "name_zh_hant": "拿石子",
+  "name_en": "Nim",
+  "version": "2.0.1",
+  "api": 7,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "fun",
+  "developer": "BoBoOS",
+  "description": "和本机对手轮流从一堆里拿子。可选堆型、拿到最后者胜或输、简单或高手、谁先手；记录胜负。",
+  "permissions": []
+}

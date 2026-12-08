@@ -1,0 +1,41 @@
+# ink-24 (二十四点): home -> range -> game (pick, operator, combine, undo, answer) -> resume -> records -> help -> solve
+shot 01-home
+tap_id new
+shot 02-game
+tap_id card 1
+shot 03-picked
+tap_id op 1
+shot 04-operator
+tap_id card 2
+shot 05-combined
+tap_id undo
+shot 06-undo
+tap_id answer
+shot 07-answer
+tap_id dlg 1
+restart
+shot 08-resumed
+tap_id kb
+tap_id records
+shot 09-records
+tap_id kb
+tap_id kt 1
+shot 10-help
+tap_id kb
+tap_id range 1
+tap_id new
+shot 11-new-range
+# the deal logged above, 8 4 5 3: (5-3) x (8+4)
+tap_id card 3
+tap_id op 2
+tap_id card 4
+tap_id card 1
+tap_id op 1
+tap_id card 2
+shot 12-two-left
+tap_id card 2
+tap_id op 3
+tap_id card 1
+shot 13-solved
+tap_id dlg 2
+shot 14-next

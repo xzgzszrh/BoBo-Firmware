@@ -1,0 +1,42 @@
+# ink-nim (拿子对弈): home settings -> game (select, take, device reply, undo) -> resume -> records -> help -> finish
+shot 01-home
+tap_id level
+shot 02-home-expert
+tap_id new
+shot 03-game
+tap_id stone 33
+shot 04-selected
+tap_id take
+shot 05-thinking
+wait 800
+shot 06-device-replied
+tap_id undo
+shot 07-undo
+restart
+shot 08-resumed
+tap_id kb
+tap_id records
+shot 09-records
+tap_id kb
+tap_id kt 1
+shot 10-help
+tap_id kb
+# 1-3-5 vs the expert: 5 -> 2 leaves 1,3,2 (xor 0); then answer each reply by taking a whole heap
+tap_id continue
+tap_id stone 33
+tap_id take
+wait 800
+shot 11-after-reply
+tap_id stone 11
+tap_id take
+wait 800
+tap_id stone 32
+tap_id take
+wait 800
+shot 12-endgame
+tap_id stone 31
+shot 13-last-stone
+tap_id take
+shot 14-result
+tap_id dlg 1
+shot 15-home-after

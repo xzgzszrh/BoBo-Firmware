@@ -1,0 +1,217 @@
+{
+  "schema": 1,
+  "home": "home",
+  "state": {},
+  "screens": {
+    "home": {
+      "kind": "menu",
+      "title": "高德地图",
+      "load": {"tool": "bobo.places_list", "cache": 300},
+      "summary": [
+        {"label": "家", "value": "{{result.home.city ?? state.homeCity ?? '未设置'|trunc:6}}", "open": "places"},
+        {"label": "公司", "value": "{{result.work.city ?? state.workCity ?? '未设置'|trunc:6}}", "open": "places"}
+      ],
+      "items": [
+        {
+          "label": "家 → 公司",
+          "subtitle": "公交 / 地铁方案",
+          "if": "result.work.location ?? state.workLoc",
+          "open": "transit",
+          "params": {
+            "from": "{{result.home.location ?? state.homeLoc}}", "to": "{{result.work.location ?? state.workLoc}}",
+            "city": "{{result.home.city ?? state.homeCity}}", "cityd": "{{result.work.city ?? state.workCity}}", "title": "家 → 公司"
+          }
+        },
+        {
+          "label": "公司 → 家",
+          "subtitle": "公交 / 地铁方案",
+          "if": "result.home.location ?? state.homeLoc",
+          "open": "transit",
+          "params": {
+            "from": "{{result.work.location ?? state.workLoc}}", "to": "{{result.home.location ?? state.homeLoc}}",
+            "city": "{{result.work.city ?? state.workCity}}", "cityd": "{{result.home.city ?? state.homeCity}}", "title": "公司 → 家"
+          }
+        },
+        {"label": "路线", "subtitle": "从我的地址里选起点和终点", "open": "routeFrom"},
+        {"label": "附近", "subtitle": "在我的地址附近找地铁站、咖啡、便利店", "open": "nearby"},
+        {"label": "天气", "subtitle": "{{result.home.city ?? state.homeCity ?? '先在我的地址里添加「家」'}}", "open": "weather",
+         "params": {"city": "{{result.home.city ?? state.homeCity}}"}},
+        {"label": "我的地址", "subtitle": "{{result.count|suffix: 个地点，在 BoBo 网站添加和修改}}", "open": "places"},
+        {"label": "使用说明", "subtitle": "让 AI 查路线、做成锁屏画报", "open": "help"}
+      ]
+    },
+
+    "places": {
+      "kind": "list",
+      "title": "我的地址",
+      "load": {"tool": "bobo.places_list", "cache": 300},
+      "items": "places",
+      "row": {
+        "title": "{{item.label}}",
+        "subtitle": "{{item.address ?? item.city|trunc:40}}",
+        "value": "{{item.kindLabel}}"
+      },
+      "empty": "还没有保存的地址：在 BoBo 网站「我的地址」添加家、公司、学校",
+      "tap": {"open": "place", "params": {"p": "{{item}}"}}
+    },
+
+    "place": {
+      "kind": "detail",
+      "title": "{{params.p.label}}",
+      "fields": [
+        {"label": "地址", "value": "{{params.p.address}}"},
+        {"label": "城市", "value": "{{params.p.city}}"},
+        {"label": "备注", "value": "{{params.p.note}}"},
+        {"label": "坐标", "value": "{{params.p.location}}"}
+      ],
+      "actions": [
+        {"label": "从这里出发", "open": "routeTo",
+         "params": {"from": "{{params.p.location}}", "fromCity": "{{params.p.city}}", "fromLabel": "{{params.p.label}}", "fromId": "{{params.p.id}}"}},
+        {"label": "附近", "open": "nearbyKw", "params": {"loc": "{{params.p.location}}", "name": "{{params.p.label}}"}}
+      ]
+    },
+
+    "routeFrom": {
+      "kind": "list",
+      "title": "路线 · 起点",
+      "load": {"tool": "bobo.places_list", "cache": 300},
+      "items": "places",
+      "row": {"title": "{{item.label}}", "subtitle": "{{item.address ?? item.city|trunc:40}}"},
+      "empty": "还没有保存的地址：在 BoBo 网站「我的地址」添加家、公司",
+      "tap": {
+        "open": "routeTo",
+        "params": {"from": "{{item.location}}", "fromCity": "{{item.city}}", "fromLabel": "{{item.label}}", "fromId": "{{item.id}}"}
+      }
+    },
+
+    "routeTo": {
+      "kind": "list",
+      "title": "从{{params.fromLabel}}出发 · 终点",
+      "load": {"tool": "bobo.places_list", "cache": 300},
+      "items": "places",
+      "filter": "item.id != params.fromId",
+      "row": {"title": "{{item.label}}", "subtitle": "{{item.address ?? item.city|trunc:40}}"},
+      "empty": "我的地址里只有一个地点：在 BoBo 网站再添加一个",
+      "tap": {
+        "open": "transit",
+        "params": {
+          "from": "{{params.from}}", "to": "{{item.location}}", "city": "{{params.fromCity}}", "cityd": "{{item.city}}",
+          "title": "{{params.fromLabel}} → {{item.label}}"
+        }
+      }
+    },
+
+    "transit": {
+      "kind": "list",
+      "title": "{{params.title}}",
+      "requires": [
+        {"if": "params.from", "text": "请先在 BoBo 网站「我的地址」添加起点（例如「家」）", "label": "选起点", "open": "routeFrom"},
+        {"if": "params.to", "text": "请先在 BoBo 网站「我的地址」添加终点（例如「公司」）", "label": "选起点", "open": "routeFrom"}
+      ],
+      "load": {
+        "tool": "maps_direction_transit_integrated",
+        "args": {"origin": "{{params.from}}", "destination": "{{params.to}}", "city": "{{params.city}}", "cityd": "{{params.cityd}}"},
+        "cache": 300
+      },
+      "items": "transits ?? route.transits ?? data.transits ?? *auto",
+      "row": {
+        "title": "{{item.duration|minutes}}",
+        "subtitle": "步行 {{item.walking_distance|km}}{{item.segments|len|prefix: · |suffix: 段}}",
+        "value": "{{item.cost ?? item.price|prefix:¥}}"
+      },
+      "empty": "没有找到公交方案，可能两地太近（试试步行）或太远",
+      "tap": {"open": "plan", "params": {"plan": "{{item}}", "title": "{{params.title}}"}}
+    },
+
+    "plan": {
+      "kind": "detail",
+      "title": "{{params.title}}",
+      "sections": [
+        {
+          "fields": [
+            {"label": "总耗时", "value": "{{params.plan.duration|minutes}}"},
+            {"label": "步行", "value": "{{params.plan.walking_distance|km}}"},
+            {"label": "票价", "value": "{{params.plan.cost ?? params.plan.price|prefix:¥}}"}
+          ]
+        },
+        {
+          "title": "怎么走",
+          "items": "params.plan.segments",
+          "row": {
+            "title": "{{item.bus.buslines.0.name ?? item.railway.name ?? item.taxi.name ?? '步行'}}",
+            "subtitle": "{{item.bus.buslines.0.departure_stop.name}}{{item.bus.buslines.0.arrival_stop.name|prefix: → }}{{item.walking.distance|km|prefix:步行 }}",
+            "value": "{{item.bus.buslines.0.via_num|suffix: 站}}"
+          }
+        },
+        {"title": "放到锁屏", "text": "对 BoBo 助手说「把这条路线放到锁屏」，它会用画报的通勤路线模板生成锁屏图。"}
+      ],
+      "actions": [{"label": "原始数据", "view": "params.plan"}]
+    },
+
+    "nearby": {
+      "kind": "list",
+      "title": "附近 · 选地点",
+      "load": {"tool": "bobo.places_list", "cache": 300},
+      "items": "places",
+      "row": {"title": "{{item.label}}", "subtitle": "{{item.address ?? item.city|trunc:40}}"},
+      "empty": "还没有保存的地址：在 BoBo 网站「我的地址」添加家、公司",
+      "tap": {"open": "nearbyKw", "params": {"loc": "{{item.location}}", "name": "{{item.label}}"}}
+    },
+
+    "nearbyKw": {
+      "kind": "menu",
+      "title": "{{params.name}}附近",
+      "items": [
+        {"label": "地铁站", "open": "around", "params": {"loc": "{{params.loc}}", "name": "{{params.name}}", "kw": "地铁站"}},
+        {"label": "公交站", "open": "around", "params": {"loc": "{{params.loc}}", "name": "{{params.name}}", "kw": "公交站"}},
+        {"label": "咖啡", "open": "around", "params": {"loc": "{{params.loc}}", "name": "{{params.name}}", "kw": "咖啡"}},
+        {"label": "便利店", "open": "around", "params": {"loc": "{{params.loc}}", "name": "{{params.name}}", "kw": "便利店"}},
+        {"label": "药店", "open": "around", "params": {"loc": "{{params.loc}}", "name": "{{params.name}}", "kw": "药店"}},
+        {"label": "超市", "open": "around", "params": {"loc": "{{params.loc}}", "name": "{{params.name}}", "kw": "超市"}},
+        {"label": "餐厅", "open": "around", "params": {"loc": "{{params.loc}}", "name": "{{params.name}}", "kw": "餐厅"}},
+        {"label": "银行", "open": "around", "params": {"loc": "{{params.loc}}", "name": "{{params.name}}", "kw": "银行"}},
+        {"label": "医院", "open": "around", "params": {"loc": "{{params.loc}}", "name": "{{params.name}}", "kw": "医院"}},
+        {"label": "停车场", "open": "around", "params": {"loc": "{{params.loc}}", "name": "{{params.name}}", "kw": "停车场"}}
+      ]
+    },
+
+    "around": {
+      "kind": "list",
+      "title": "{{params.name}}附近的{{params.kw}}",
+      "requires": [
+        {"if": "params.loc", "text": "这个地点没有坐标，请在 BoBo 网站「我的地址」修改", "label": "选地点", "open": "nearby"}
+      ],
+      "load": {
+        "tool": "maps_around_search",
+        "args": {"keywords": "{{params.kw}}", "location": "{{params.loc}}", "radius": "1500"},
+        "cache": 600
+      },
+      "items": "pois ?? data.pois ?? *auto",
+      "row": {
+        "title": "{{item.name}}",
+        "subtitle": "{{item.address|trunc:40}}",
+        "value": "{{item.distance|km}}"
+      },
+      "empty": "附近 1.5 公里内没有找到"
+    },
+
+    "weather": {
+      "kind": "list",
+      "title": "天气 · {{params.city ?? '北京'}}",
+      "load": {"tool": "maps_weather", "args": {"city": "{{params.city ?? '北京'}}"}, "cache": 1800},
+      "items": "forecasts.0.casts ?? forecasts ?? data.forecasts ?? *auto",
+      "row": {
+        "title": "{{item.date|date}}{{item.week|prefix: 周}}",
+        "subtitle": "{{item.dayweather}}{{item.nightweather|prefix: / }}",
+        "value": "{{item.nighttemp}}~{{item.daytemp}}°"
+      },
+      "empty": "暂时取不到天气"
+    },
+
+    "help": {
+      "kind": "text",
+      "title": "使用说明",
+      "text": "第一次使用\n1. 电脑或手机打开 lbs.amap.com，登录后进入 控制台 → 应用管理 → 创建新应用 → 添加 Key，服务平台选「Web 服务」，复制 Key。\n2. 打开 BoBo 网站「应用与连接」，添加「高德地图」，粘贴 Key 保存。\n3. 在 BoBo 网站「我的地址」添加「家」「公司」等常用地点：可以搜索地址、用手机定位，或者输入经纬度。阅读器上的路线、附近和天气都从这里选地点。\n\n路线\n首页的「家 → 公司」「公司 → 家」直接查公交地铁方案；「路线」可以从我的地址里任选起点和终点。\n\n让 AI 帮你\n对 BoBo 助手（或接入了 BoBo 的其他 Agent）说：\n「从家到公司坐地铁要多久？」\n「好的，把这条路线放到锁屏，显示到今天晚上」\nAI 会先查你的「我的地址」，再查高德的公交方案，用画报的「通勤路线」模板生成锁屏图推送到阅读器，合上阅读器就能看到。\n\n说明\n本应用使用高德开放平台的官方 MCP 服务，不是高德官方客户端。设备不会读取你的定位，只使用你在「我的地址」保存的地点或提问里的地址。"
+    }
+  }
+}

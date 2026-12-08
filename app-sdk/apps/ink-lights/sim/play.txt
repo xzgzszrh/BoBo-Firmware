@@ -1,0 +1,46 @@
+# ink-lights (鍏崇伅): home -> size -> game (tap, hint, undo, keys) -> resume -> records -> help -> solve -> win
+shot 01-home
+tap_id size 1
+shot 02-size-3x3
+tap_id new
+shot 03-game
+tap_id cell 1
+tap_id cell 5
+shot 04-tapped
+tap_id hint
+shot 05-hint
+tap_id undo
+shot 06-undo
+key down
+key down
+key down
+shot 07-key-focus
+key down long
+shot 08-key-press
+tap_id restart
+shot 09-restart-dialog
+tap_id dlg 1
+cover
+uncover
+restart
+shot 10-resumed
+key up long
+shot 11-home-continue
+tap_id records
+shot 12-records
+tap_id kb
+tap_id kt 1
+shot 13-help
+tap_id kb
+tap_id continue
+# follow the hints until the board is dark (3x3: at most 9 presses)
+key down
+tap_id hint
+key down long
+tap_id hint
+key down long
+tap_id hint
+key down long
+shot 14-won
+key down long
+shot 15-next-game

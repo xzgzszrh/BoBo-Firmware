@@ -1,0 +1,3 @@
+# A store file that is not a bobokv1 file: every store call reports io.
+put kv.txt this is not a store
+restart

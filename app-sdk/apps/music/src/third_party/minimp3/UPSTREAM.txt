@@ -1,0 +1,7 @@
+minimp3 — https://github.com/lieff/minimp3 (master, minimp3.h), fetched 2026-11-07.
+License: CC0 1.0 Universal (public domain dedication), see LICENSE.
+
+Local change (marked "BoBo patch" in minimp3.h): with MINIMP3_STATIC_SCRATCH the
+~16 KB frame scratch of mp3dec_decode_frame() is static instead of on the stack
+(the app task has a 12 KB stack). minimp3_impl.c builds it with
+MINIMP3_ONLY_MP3, MINIMP3_NO_SIMD and MINIMP3_STATIC_SCRATCH.

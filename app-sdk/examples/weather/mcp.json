@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "prefix": "weather",
+  "tools": [
+    {
+      "name": "now",
+      "description": "查询某个地点当前的天气与今天的最高、最低气温。需要该地点的经纬度（按城市名自行给出大致坐标即可）。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "latitude": {"type": "number", "description": "纬度，例如北京 39.9"},
+          "longitude": {"type": "number", "description": "经度，例如北京 116.4"}
+        },
+        "required": ["latitude", "longitude"]
+      },
+      "request": {
+        "method": "GET",
+        "url": "https://api.open-meteo.com/v1/forecast?latitude={{args.latitude|url}}&longitude={{args.longitude|url}}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto"
+      },
+      "response": {
+        "select": ["current", "current_units.temperature_2m", "daily.temperature_2m_max", "daily.temperature_2m_min",
+                   "daily.precipitation_probability_max"],
+        "max_chars": 1200
+      }
+    }
+  ]
+}

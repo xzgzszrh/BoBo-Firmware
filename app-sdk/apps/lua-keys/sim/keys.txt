@@ -1,0 +1,16 @@
+# Run with luasim.py on the s3 and plus panels.
+shot 01-start
+key up
+key down long
+key down double
+key confirm
+shot 02-events
+tap_id toggle
+key up
+shot 03-released
+tap_id toggle
+cover
+key down
+uncover
+key up double
+shot 04-resumed

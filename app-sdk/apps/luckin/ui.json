@@ -1,0 +1,341 @@
+{
+  "schema": 1,
+  "home": "home",
+  "state": {},
+  "screens": {
+    "home": {
+      "kind": "menu",
+      "title": "瑞幸咖啡",
+      "summary": [
+        {"label": "门店", "value": "{{state.shopName ?? '未选择'|trunc:7}}", "open": "shops"},
+        {"label": "位置", "value": "{{state.cityName ?? '未设置'|trunc:6}}", "open": "location"}
+      ],
+      "items": [
+        {"label": "点一杯", "subtitle": "{{state.shopName ?? '先选择门店'}}", "open": "search"},
+        {
+          "label": "最近订单",
+          "if": "state.lastOrderId",
+          "subtitle": "{{state.lastOrderText}}",
+          "open": "order",
+          "params": {"orderId": "{{state.lastOrderId}}"}
+        },
+        {"label": "选择门店", "subtitle": "{{state.shopAddr ?? '按位置列出附近门店'}}", "open": "shops"},
+        {"label": "设置位置", "subtitle": "{{state.cityName ?? '我的地址、城市或经纬度'}}", "open": "location"},
+        {"label": "使用说明", "open": "help"}
+      ]
+    },
+
+    "location": {
+      "kind": "list",
+      "title": "设置位置 · 我的地址",
+      "load": {"tool": "bobo.places_list", "cache": 300},
+      "items": "places",
+      "row": {
+        "title": "{{item.label}}",
+        "subtitle": "{{item.address ?? item.city|trunc:40}}",
+        "checked": "item.id == state.placeId"
+      },
+      "empty": "还没有保存的地址：在 BoBo 网站「我的地址」添加家、公司，或者选城市、输入经纬度",
+      "tap": {
+        "set": {"placeId": "{{item.id}}", "cityName": "{{item.label}}", "lng": "{{item.lng}}", "lat": "{{item.lat}}", "deptId": "", "shopName": "", "shopAddr": ""},
+        "message": "位置：{{item.label}}",
+        "back": true
+      },
+      "actions": [
+        {"label": "选城市", "open": "cities"},
+        {"label": "输入经纬度", "open": "coords"}
+      ]
+    },
+
+    "cities": {
+      "kind": "menu",
+      "title": "选城市",
+      "items": [
+        {"label": "输入经纬度（更准确）", "subtitle": "在手机地图上长按所在位置即可看到经纬度", "open": "coords"},
+        {"label": "北京", "checked": "state.cityName == 北京", "set": {"cityName": "北京", "lng": "116.4074", "lat": "39.9042", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "上海", "checked": "state.cityName == 上海", "set": {"cityName": "上海", "lng": "121.4737", "lat": "31.2304", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "广州", "checked": "state.cityName == 广州", "set": {"cityName": "广州", "lng": "113.2644", "lat": "23.1291", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "深圳", "checked": "state.cityName == 深圳", "set": {"cityName": "深圳", "lng": "114.0579", "lat": "22.5431", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "杭州", "checked": "state.cityName == 杭州", "set": {"cityName": "杭州", "lng": "120.1551", "lat": "30.2741", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "南京", "checked": "state.cityName == 南京", "set": {"cityName": "南京", "lng": "118.7969", "lat": "32.0603", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "苏州", "checked": "state.cityName == 苏州", "set": {"cityName": "苏州", "lng": "120.5853", "lat": "31.2989", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "成都", "checked": "state.cityName == 成都", "set": {"cityName": "成都", "lng": "104.0665", "lat": "30.5723", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "重庆", "checked": "state.cityName == 重庆", "set": {"cityName": "重庆", "lng": "106.5516", "lat": "29.5630", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "武汉", "checked": "state.cityName == 武汉", "set": {"cityName": "武汉", "lng": "114.3054", "lat": "30.5931", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "西安", "checked": "state.cityName == 西安", "set": {"cityName": "西安", "lng": "108.9402", "lat": "34.3416", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "天津", "checked": "state.cityName == 天津", "set": {"cityName": "天津", "lng": "117.2010", "lat": "39.0842", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "长沙", "checked": "state.cityName == 长沙", "set": {"cityName": "长沙", "lng": "112.9388", "lat": "28.2282", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "郑州", "checked": "state.cityName == 郑州", "set": {"cityName": "郑州", "lng": "113.6254", "lat": "34.7466", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "青岛", "checked": "state.cityName == 青岛", "set": {"cityName": "青岛", "lng": "120.3826", "lat": "36.0671", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "厦门", "checked": "state.cityName == 厦门", "set": {"cityName": "厦门", "lng": "118.0894", "lat": "24.4798", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "宁波", "checked": "state.cityName == 宁波", "set": {"cityName": "宁波", "lng": "121.5440", "lat": "29.8683", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "福州", "checked": "state.cityName == 福州", "set": {"cityName": "福州", "lng": "119.2965", "lat": "26.0745", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "合肥", "checked": "state.cityName == 合肥", "set": {"cityName": "合肥", "lng": "117.2272", "lat": "31.8206", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "济南", "checked": "state.cityName == 济南", "set": {"cityName": "济南", "lng": "117.1205", "lat": "36.6510", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "沈阳", "checked": "state.cityName == 沈阳", "set": {"cityName": "沈阳", "lng": "123.4315", "lat": "41.8057", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "大连", "checked": "state.cityName == 大连", "set": {"cityName": "大连", "lng": "121.6147", "lat": "38.9140", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "昆明", "checked": "state.cityName == 昆明", "set": {"cityName": "昆明", "lng": "102.8329", "lat": "24.8801", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "无锡", "checked": "state.cityName == 无锡", "set": {"cityName": "无锡", "lng": "120.3119", "lat": "31.4912", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "东莞", "checked": "state.cityName == 东莞", "set": {"cityName": "东莞", "lng": "113.7518", "lat": "23.0205", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2},
+        {"label": "佛山", "checked": "state.cityName == 佛山", "set": {"cityName": "佛山", "lng": "113.1214", "lat": "23.0215", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""}, "back": 2}
+      ]
+    },
+
+    "coords": {
+      "kind": "form",
+      "title": "输入经纬度",
+      "description": "手机地图（高德、百度等）长按你所在的位置，复制显示的经度和纬度。城市中心只能找到市中心附近的门店。",
+      "fields": [
+        {"key": "lng", "label": "经度", "type": "number", "required": true, "placeholder": "121.4737", "default": "{{state.lng}}"},
+        {"key": "lat", "label": "纬度", "type": "number", "required": true, "placeholder": "31.2304", "default": "{{state.lat}}"}
+      ],
+      "submitLabel": "保存",
+      "submit": {
+        "set": {"cityName": "自定义位置", "lng": "{{input.lng}}", "lat": "{{input.lat}}", "deptId": "", "shopName": "", "shopAddr": "", "placeId": ""},
+        "message": "位置已保存",
+        "back": 2
+      }
+    },
+
+    "shops": {
+      "kind": "list",
+      "title": "附近门店",
+      "requires": [
+        {"if": "state.lng", "text": "请先设置位置：选我的地址、城市，或输入经纬度", "label": "去设置", "open": "location"}
+      ],
+      "load": {
+        "tool": "queryShopList",
+        "args": {"longitude": "{{state.lng|num}}", "latitude": "{{state.lat|num}}"},
+        "cache": 300
+      },
+      "items": "data.shopList ?? data.list ?? data.shops ?? data.records ?? shopList ?? list ?? *auto",
+      "row": {
+        "title": "{{item.deptName ?? item.shopName ?? item.name}}",
+        "subtitle": "{{item.address ?? item.shopAddress ?? item.deptAddress ?? item.addr|trunc:40}}",
+        "value": "{{item.distanceStr ?? item.distanceText ?? item.distance}}",
+        "badge": "{{item.workStatusName ?? item.shopStatusName ?? item.statusName}}"
+      },
+      "empty": "附近没有找到门店。试试输入更准确的经纬度",
+      "tap": {
+        "set": {
+          "deptId": "{{item.deptId ?? item.shopId ?? item.id}}",
+          "shopName": "{{item.deptName ?? item.shopName ?? item.name}}",
+          "shopAddr": "{{item.address ?? item.shopAddress ?? item.deptAddress ?? item.addr|trunc:30}}",
+          "shopLng": "{{item.longitude ?? item.lng ?? item.lon}}",
+          "shopLat": "{{item.latitude ?? item.lat}}"
+        },
+        "message": "已选择：{{item.deptName ?? item.shopName ?? item.name}}",
+        "back": true
+      },
+      "actions": [{"label": "设置位置", "open": "location"}]
+    },
+
+    "search": {
+      "kind": "form",
+      "title": "点一杯",
+      "requires": [
+        {"if": "state.deptId", "text": "请先选择门店", "label": "选择门店", "open": "shops"}
+      ],
+      "description": "门店：{{state.shopName}}。选一个品类，或输入英文、数字（键盘不能输入中文）。",
+      "fields": [
+        {
+          "key": "kw",
+          "label": "品类",
+          "type": "choice",
+          "default": "生椰拿铁",
+          "options": ["生椰拿铁", "拿铁", "美式", "厚乳拿铁", "丝绒拿铁", "椰云拿铁", "澳瑞白", "卡布奇诺",
+                      "摩卡", "冰吸", "果咖", "茶饮", "轻乳茶", "抹茶", "瑞纳冰", "柠檬", "橙C美式", "新品"]
+        },
+        {"key": "other", "label": "或输入关键词", "type": "text", "placeholder": "可不填"}
+      ],
+      "submitLabel": "搜索",
+      "submit": {"open": "products", "params": {"q": "{{input.other ?? input.kw}}"}}
+    },
+
+    "products": {
+      "kind": "list",
+      "title": "{{params.q}}",
+      "load": {
+        "tool": "searchProductForMcp",
+        "args": {"deptId": "{{state.deptId|int}}", "query": "{{params.q}}"},
+        "cache": 300
+      },
+      "items": "data.productList ?? data.list ?? data.products ?? productList ?? list ?? *auto",
+      "row": {
+        "title": "{{item.productName ?? item.name}}",
+        "subtitle": "{{item.skuName ?? item.productDesc ?? item.desc ?? item.description|strip|trunc:40}}",
+        "value": "{{item.estimatePrice ?? item.price ?? item.salePrice|yuan}}"
+      },
+      "empty": "这家门店没有找到「{{params.q}}」，换个品类试试",
+      "tap": {
+        "open": "product",
+        "params": {
+          "productId": "{{item.productId ?? item.id}}",
+          "skuCode": "{{item.skuCode ?? item.defaultSkuCode ?? item.sku.skuCode}}",
+          "name": "{{item.productName ?? item.name}}",
+          "price": "{{item.estimatePrice ?? item.price}}"
+        }
+      }
+    },
+
+    "product": {
+      "kind": "detail",
+      "title": "{{params.name}}",
+      "load": {
+        "tool": "queryProductDetailInfo",
+        "args": {"deptId": "{{state.deptId|int}}", "productId": "{{params.productId|int}}"},
+        "cache": 300
+      },
+      "sections": [
+        {
+          "fields": [
+            {"label": "名称", "value": "{{result.**.productName ?? result.**.name ?? params.name}}"},
+            {"label": "参考价", "value": "{{params.price ?? result.**.estimatePrice ?? result.**.price|yuan}}"},
+            {"label": "默认规格", "value": "{{result.**.skuName ?? result.**.defaultSkuName}}"},
+            {"label": "说明", "value": "{{result.**.productDesc ?? result.**.desc ?? result.**.description|strip}}"}
+          ]
+        },
+        {
+          "title": "可选规格",
+          "items": "**.attributeList ?? **.attrList ?? **.attributes ?? **.specList",
+          "row": {
+            "title": "{{item.attributeName ?? item.attrName ?? item.name}}",
+            "subtitle": "{{item.subAttrList ?? item.values ?? item.options|join}}"
+          }
+        },
+        {"title": "提示", "text": "设备上按默认规格下单；要改温度、糖度或杯型，请在瑞幸 App 里点。实际价格以算价结果为准。"}
+      ],
+      "actions": [
+        {
+          "label": "选这杯",
+          "open": "qty",
+          "params": {
+            "productId": "{{params.productId}}",
+            "skuCode": "{{params.skuCode ?? result.**.skuCode ?? result.**.defaultSkuCode}}",
+            "name": "{{params.name}}"
+          }
+        },
+        {"label": "原始数据", "view": "result"}
+      ]
+    },
+
+    "qty": {
+      "kind": "form",
+      "title": "{{params.name}}",
+      "description": "门店：{{state.shopName}}",
+      "fields": [
+        {"key": "amount", "label": "数量", "type": "stepper", "min": 1, "max": 5, "step": 1, "default": "1"}
+      ],
+      "submitLabel": "算价",
+      "submit": {
+        "open": "preview",
+        "params": {
+          "productId": "{{params.productId}}",
+          "skuCode": "{{params.skuCode}}",
+          "name": "{{params.name}}",
+          "amount": "{{input.amount}}"
+        }
+      }
+    },
+
+    "preview": {
+      "kind": "detail",
+      "title": "确认订单",
+      "load": {
+        "tool": "previewOrder",
+        "args": {
+          "deptId": "{{state.deptId|int}}",
+          "productList": [
+            {"amount": "{{params.amount|int}}", "productId": "{{params.productId|int}}", "skuCode": "{{params.skuCode}}"}
+          ]
+        },
+        "cache": 0
+      },
+      "fields": [
+        {"label": "商品", "value": "{{params.name}} x{{params.amount}}"},
+        {"label": "门店", "value": "{{state.shopName}}"},
+        {"label": "原价", "value": "{{result.**.totalInitialPrice|yuan}}"},
+        {"label": "优惠", "value": "{{result.**.privilegeMoney|yuan}}"},
+        {"label": "应付", "value": "{{result.**.discountPrice|yuan}}"}
+      ],
+      "actions": [
+        {
+          "label": "下单",
+          "confirm": "在「{{state.shopName}}」下单 {{params.name}} x{{params.amount}}，应付 {{result.**.discountPrice|yuan}}？下单后用手机扫码付款。",
+          "call": {
+            "tool": "createOrder",
+            "args": {
+              "deptId": "{{state.deptId|int}}",
+              "productList": [
+                {"amount": "{{params.amount|int}}", "productId": "{{params.productId|int}}", "skuCode": "{{params.skuCode}}"}
+              ],
+              "longitude": "{{state.shopLng ?? state.lng|num}}",
+              "latitude": "{{state.shopLat ?? state.lat|num}}",
+              "couponCodeList": "{{result.**.couponCodeList}}"
+            },
+            "cache": 0
+          },
+          "set": {
+            "lastOrderId": "{{result.**.orderId ?? result.**.orderNo}}",
+            "lastOrderText": "{{params.name}} x{{params.amount}} · {{state.shopName}}",
+            "lastPayUrl": "{{result.**.payOrderQrCodeUrl}}"
+          },
+          "open": "order",
+          "params": {"orderId": "{{result.**.orderId ?? result.**.orderNo}}"}
+        },
+        {"label": "原始数据", "view": "result"}
+      ]
+    },
+
+    "order": {
+      "kind": "detail",
+      "title": "订单",
+      "load": {
+        "tool": "queryOrderDetailInfo",
+        "args": {"orderId": "{{params.orderId ?? state.lastOrderId}}"},
+        "cache": 0
+      },
+      "sections": [
+        {
+          "fields": [
+            {"label": "状态", "value": "{{result.**.orderStatusName ?? result.**.statusName ?? result.**.orderStatusDesc ?? result.**.orderStatus}}"},
+            {"label": "取餐码", "value": "{{result.**.takeMealCodeInfo.code ?? result.**.takeMealCode ?? result.**.pickUpCode}}"},
+            {"label": "预计", "value": "{{result.**.estimateTime ?? result.**.expectTime ?? result.**.makeTime}}"},
+            {"label": "门店", "value": "{{result.**.deptName ?? result.**.shopName ?? state.shopName}}"},
+            {"label": "实付", "value": "{{result.**.payMoney ?? result.**.discountPrice ?? result.**.payAmount|yuan}}"},
+            {"label": "订单号", "value": "{{params.orderId ?? state.lastOrderId}}"}
+          ]
+        },
+        {
+          "title": "商品",
+          "items": "**.productList ?? **.products ?? **.goodsList",
+          "row": {
+            "title": "{{item.productName ?? item.name}}",
+            "subtitle": "{{item.skuName ?? item.specName}}",
+            "value": "{{item.amount ?? item.count ?? item.num|prefix:x}}"
+          }
+        },
+        {"title": "提示", "text": "付款后点右上角刷新，就能看到取餐码。到店出示取餐二维码或报取餐码取餐。"}
+      ],
+      "actions": [
+        {"label": "扫码付款", "if": "!result.**.takeMealCodeInfo", "url": "{{state.lastPayUrl}}", "title": "用手机扫码付款"},
+        {"label": "取餐二维码", "if": "result.**.takeMealCodeInfo.takeOrderId", "url": "{{result.**.takeMealCodeInfo.takeOrderId}}", "title": "取餐码 {{result.**.takeMealCodeInfo.code}}"},
+        {
+          "label": "取消订单",
+          "if": "!result.**.takeMealCodeInfo",
+          "confirm": "取消这笔订单？",
+          "call": {"tool": "cancelOrder", "args": {"orderId": "{{params.orderId ?? state.lastOrderId}}"}, "cache": 0},
+          "set": {"lastPayUrl": ""},
+          "message": "{{result.**.message ?? result.**.msg ?? '订单已取消'}}",
+          "back": true
+        }
+      ]
+    },
+
+    "help": {
+      "kind": "text",
+      "title": "使用说明",
+      "text": "第一次使用\n1. 手机浏览器打开 open.lkcoffee.com/mcp，用平时点单的手机号登录，复制「个人 Token」。\n2. 打开 BoBo 网站「应用与连接」，添加「瑞幸咖啡」，粘贴 Token 保存。Token 约 30 天有效，过期后重新复制一次。\n3. 回到这里：设置位置 → 选择门店 → 点一杯。\n\n位置\n「设置位置」先列出你在 BoBo 网站「我的地址」保存的家、公司等地点，点一下就按它找附近的门店；也可以选城市，或输入经纬度。\n\n点单\n先算价，确认后下单，屏幕上会出现付款二维码，用手机扫码付款。付款后到「最近订单」刷新，查看取餐码和取餐二维码。\n\n说明\n本应用使用瑞幸咖啡 AI 开放平台的官方 MCP 服务，不是瑞幸官方客户端。设备上按默认规格下单，改规格请用瑞幸 App。未付款的订单可以取消。"
+    }
+  }
+}

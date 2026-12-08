@@ -1,0 +1,13 @@
+{
+  "id": "counter",
+  "name": "计数器",
+  "name_en": "Counter",
+  "version": "1.0.0",
+  "api": 7,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "tools",
+  "description": "点一下加一，记人数、圈数、次数；退出后保留。",
+  "permissions": []
+}

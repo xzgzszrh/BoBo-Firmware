@@ -1,0 +1,45 @@
+# ink-dice (随机工具): dice (count, sides, roll), coin, number range via the system keyboard, draw lots, history
+shot 01-start
+tap_id go
+shot 02-rolled-2d6
+tap_id inc
+tap_id inc
+tap_id inc
+tap_id sides 5
+tap_id go
+shot 03-5d20
+tap_id tab 2
+tap_id go
+tap_id go
+shot 04-coin
+tap_id tab 3
+tap_id hi
+text 6
+tap_id go
+shot 05-number-1-6
+tap_id tab 4
+tap_id list
+tap_id go
+shot 06-draw-lots
+key down
+key down
+shot 07-key-focus
+key down long
+tap_id kt 1
+shot 08-history
+restart
+shot 09-resumed-history
+tap_id kb
+shot 10-main-again
+tap_id tab 1
+tap_id sides 2
+tap_id inc
+tap_id inc
+tap_id inc
+tap_id inc
+tap_id inc
+tap_id inc
+tap_id inc
+tap_id inc
+tap_id go
+shot 11-ten-d6

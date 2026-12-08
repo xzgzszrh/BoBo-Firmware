@@ -1,0 +1,3 @@
+{"id": "lua-selftest", "name": "运行时自检", "name_zh_hant": "執行時自檢", "name_en": "Runtime self-test",
+ "version": "0.1.0", "api": 7, "runtime": "lua", "entry": "main.lua", "type": "light",
+ "permissions": ["buttons", "haptic"]}

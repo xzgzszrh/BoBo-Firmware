@@ -1,0 +1,17 @@
+lib/Cellular: the NT26 4G module of the Metalio E-Ink 4 (UART1: TX 12, RX 11, MRDY 21, SRDY 5).
+Used by src/network/Cellular.cpp. Every source compiles to nothing unless FREEINK_DEVICE_METALIO_EINK4.
+
+src/iot_eth/         espressif/iot_eth 0.1.0 (esp-iot-solution components/iot_eth), Apache-2.0 (license.txt).
+                     Unchanged apart from the board guard.
+src/uart_uhci/       78/uart-uhci 0.2.2 (https://github.com/78/uart-uhci), Apache-2.0 (LICENSE).
+                     Board guard; UHCI_LL_NUM from soc_caps.h (the S3 uhci_ll.h of IDF 5.5 lacks it).
+src/uart_eth_modem/  78/uart-eth-modem 0.6.1 (https://github.com/78/uart-eth-modem), Apache-2.0 (LICENSE),
+                     with the changes of the Metalio E-Ink 4 vendor firmware (MIT, LICENSE.vendor-MIT), cut down:
+                     normal start only (no flight / RF test modes, APN, identity queries, collect-until AT,
+                     debug switch), a probe start (AT only), a plain C callback instead of std::function,
+                     the init task stays and watches SIM, registration and signal (AT+CPIN?, AT+CEREG?,
+                     AT+CSQ every 30 s, every second for the first minute), the data link comes up once
+                     registered, Shutdown() sends AT+CFUN=0 before Stop(), SRDY has its pull-up.
+                     Fixes: waiters no longer clear the stop bit; SendFrame() keeps its semaphore and result
+                     until the TX task sent or failed the frame (that task fails the queued frames when it
+                     stops); the init task also wakes for a Stop(); a failed Start() releases everything.

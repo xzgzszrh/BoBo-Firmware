@@ -1,0 +1,98 @@
+{
+ "sheet": "src/base-sheet.png",
+ "pitch": 5.69,
+ "phase": [
+  1.2,
+  4.5
+ ],
+ "logical": [
+  254,
+  190
+ ],
+ "sprites": [
+  {
+   "idx": 0,
+   "label": "neutral",
+   "file": "00_neutral.png",
+   "w": 47,
+   "h": 51
+  },
+  {
+   "idx": 1,
+   "label": "happy",
+   "file": "01_happy.png",
+   "w": 47,
+   "h": 51
+  },
+  {
+   "idx": 2,
+   "label": "sad",
+   "file": "02_sad.png",
+   "w": 47,
+   "h": 51
+  },
+  {
+   "idx": 3,
+   "label": "surprised",
+   "file": "03_surprised.png",
+   "w": 49,
+   "h": 51
+  },
+  {
+   "idx": 4,
+   "label": "sleepy",
+   "file": "04_sleepy.png",
+   "w": 49,
+   "h": 56
+  },
+  {
+   "idx": 5,
+   "label": "thinking",
+   "file": "05_thinking.png",
+   "w": 47,
+   "h": 50
+  },
+  {
+   "idx": 6,
+   "label": "angry",
+   "file": "06_angry.png",
+   "w": 47,
+   "h": 50
+  },
+  {
+   "idx": 7,
+   "label": "love",
+   "file": "07_love.png",
+   "w": 47,
+   "h": 58
+  },
+  {
+   "idx": 8,
+   "label": "blink",
+   "file": "08_blink.png",
+   "w": 47,
+   "h": 52
+  },
+  {
+   "idx": 9,
+   "label": "squash",
+   "file": "09_squash.png",
+   "w": 51,
+   "h": 42
+  },
+  {
+   "idx": 10,
+   "label": "jump",
+   "file": "10_jump.png",
+   "w": 46,
+   "h": 57
+  },
+  {
+   "idx": 11,
+   "label": "talk",
+   "file": "11_talk.png",
+   "w": 58,
+   "h": 52
+  }
+ ]
+}

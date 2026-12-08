@@ -1,0 +1,3 @@
+# headerIcons.h (size 40). Regenerate from the repository root with:
+#   python3 scripts/generate_ui_icons.py
+header-back = arrow-left

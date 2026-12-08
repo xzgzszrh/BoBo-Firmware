@@ -1,0 +1,10 @@
+Lucide SVGs newer than the pinned freeink-sdk Lucide submodule, copied unmodified.
+
+Package : lucide-static 1.77.0 (npm, official Lucide package; https://lucide.dev)
+Tarball : https://registry.npmjs.org/lucide-static/-/lucide-static-1.77.0.tgz
+          (npm shasum 7396d7762da0a465be880d457af5c5f3e54704a4)
+Licence : ISC (Lucide Icons and Contributors), see LICENSE.
+
+Files   : music.svg, podcast.svg - the control center's now-playing source glyphs. The submodule's
+          music / podcast are older drawings; the approved control-center design (round 4) uses these.
+Used by : scripts/generate_ui_icons.py as 'static/<name>' (controlCenterIcons.h).

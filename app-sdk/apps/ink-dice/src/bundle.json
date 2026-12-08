@@ -1,0 +1,1 @@
+{"modules": [["kit", "../../../luakit/kit.lua"], ["rng_mod", "../../../luakit/rng.lua"], ["engine", "../../dice-draw/engine.lua"]], "main": "ui.lua"}

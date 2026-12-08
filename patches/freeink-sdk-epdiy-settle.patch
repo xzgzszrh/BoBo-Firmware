@@ -1,0 +1,243 @@
+# freeink-sdk (submodule) changes for the EINK-4-Plus page-turn settle.
+# Apply inside freeink-sdk: git apply ../patches/freeink-sdk-epdiy-settle.patch
+--- a/libs/display/EpdiyS31/src/waveforms/my_waveform.c
++++ b/libs/display/EpdiyS31/src/waveforms/my_waveform.c
+@@ -50,7 +50,8 @@
+ 
+ // 源 DU 只认目标 0/15；中间灰 50/50，暗→黑、亮→白
+ static uint8_t s_du_data[MY_FULL_DU_FRAMES][16][4];
+-static const EpdWaveformPhases s_du_phases = {
++// Mutable: my_waveform_select_du_page() swaps the page-turn table in and out.
++static EpdWaveformPhases s_du_phases = {
+     .phases = MY_FULL_DU_FRAMES,
+     .phase_times = NULL,
+     .luts = (const uint8_t*)&s_du_data[0],
+@@ -77,6 +78,49 @@
+     }
+ }
+ 
++// BoBoOS page-turn DU. A pixel the factory DU takes across the range stops a
++// little short of the rail: that remnant is the light trace of the previous
++// page, and new strokes come up lighter than strokes that stayed. The page
++// table appends settle frames to exactly those transitions (dark -> white,
++// light -> black) after the factory drive, which ends at frame 18 (frames
++// 18-19 of the source table are idle), so a page pass ends at the rails.
++#define MY_DU_DRIVE_FRAMES 18
++#define MY_DU_PAGE_MAX_FRAMES 32
++static uint8_t s_du_page_data[MY_DU_PAGE_MAX_FRAMES][16][4];
++static int s_du_page_frames = MY_FULL_DU_FRAMES;
++
++void my_waveform_set_du_settle(int white_frames, int black_frames) {
++    const int max_extra = MY_DU_PAGE_MAX_FRAMES - MY_DU_DRIVE_FRAMES;
++    if (white_frames < 0) white_frames = 0;
++    if (black_frames < 0) black_frames = 0;
++    if (white_frames > max_extra) white_frames = max_extra;
++    if (black_frames > max_extra) black_frames = max_extra;
++    memset(s_du_page_data, 0, sizeof(s_du_page_data));
++    memcpy(s_du_page_data, s_du_data, sizeof(s_du_data));
++    for (int f = 0; f < white_frames; f++) {
++        for (int to = 8; to < 16; to++) {
++            for (int from = 0; from < 8; from++) {
++                lut_or(s_du_page_data, MY_DU_DRIVE_FRAMES + f, to, from, 2);
++            }
++        }
++    }
++    for (int f = 0; f < black_frames; f++) {
++        for (int to = 0; to < 8; to++) {
++            for (int from = 8; from < 16; from++) {
++                lut_or(s_du_page_data, MY_DU_DRIVE_FRAMES + f, to, from, 1);
++            }
++        }
++    }
++    const int extra = white_frames > black_frames ? white_frames : black_frames;
++    const int frames = MY_DU_DRIVE_FRAMES + extra;
++    s_du_page_frames = frames > MY_FULL_DU_FRAMES ? frames : MY_FULL_DU_FRAMES;
++}
++
++void my_waveform_select_du_page(int page) {
++    s_du_phases.luts = page ? (const uint8_t*)&s_du_page_data[0] : (const uint8_t*)&s_du_data[0];
++    s_du_phases.phases = page ? s_du_page_frames : MY_FULL_DU_FRAMES;
++}
++
+ #if MY_WAVEFORM_TRIM
+ // 白底 15→15 源表全保持：挂在已有往白推的一相上再推 1 帧
+ static void gl16_white_tick(uint8_t (*data)[16][4], int frames) {
+@@ -118,7 +162,8 @@
+     .phase_times = NULL,
+     .luts = (const uint8_t*)&s_gc16_data[0],
+ };
+-static const EpdWaveformPhases s_gl16_phases = {
++// Mutable: a pulse table (my_waveform_load_pulse_probe) runs only its own frames.
++static EpdWaveformPhases s_gl16_phases = {
+     .phases = MY_GL16_FRAMES,
+     .phase_times = NULL,
+     .luts = (const uint8_t*)&s_gl16_data[0],
+@@ -152,13 +197,19 @@
+ void my_waveform_load_pulse_probe(const uint8_t* pulses, int count) {
+     memset(s_gl16_data, 0, sizeof(s_gl16_data));
+     if (count > 15) count = 15;
++    int longest = 1;
+     for (int k = 0; k < count; k++) {
+         const int n = pulses[k] < MY_GL16_FRAMES ? pulses[k] : MY_GL16_FRAMES;
+         for (int f = 0; f < n; f++) lut_or(s_gl16_data, f, k, 15, 1);
+-    }
++        if (n > longest) longest = n;
++    }
++    // Every pulse starts at frame 0, so the frames after the longest one are
++    // idle: stop there instead of running the full GL16 length.
++    s_gl16_phases.phases = longest;
+ }
+ 
+ void my_waveform_restore_gl16(void) {
++    s_gl16_phases.phases = MY_GL16_FRAMES;
+ #if MY_WAVEFORM_TRIM
+     const my_waveform_trim_t trim = {
+         .erase_max = MY_TRIM_ERASE_MAX,
+@@ -177,6 +228,7 @@
+ 
+ void my_waveform_init(void) {
+     complete_du_build();
++    my_waveform_set_du_settle(0, 0);
+ 
+ #if MY_WAVEFORM_TRIM
+     const my_waveform_trim_t trim = {
+--- a/libs/display/EpdiyS31/src/waveforms/my_waveform.h
++++ b/libs/display/EpdiyS31/src/waveforms/my_waveform.h
+@@ -23,6 +23,15 @@
+ void my_waveform_load_pulse_probe(const uint8_t* pulses, int count);
+ void my_waveform_restore_gl16(void);
+ 
++/**
++ * BoBoOS page-turn DU: the DU table plus white_frames whitening frames on every
++ * dark -> white transition and black_frames darkening frames on every
++ * light -> black one, after the factory drive (0/0 = the plain DU table).
++ * my_waveform_select_du_page(1) makes MODE_DU use it, (0) the plain table.
++ */
++void my_waveform_set_du_settle(int white_frames, int black_frames);
++void my_waveform_select_du_page(int page);
++
+ #ifdef __cplusplus
+ }
+ #endif
+--- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
+@@ -51,6 +51,15 @@
+ // The settle top-ups below take over GL16's residue clean-up.
+ bool g_pageDu = true;
+ constexpr float kDuPageDebt = 0.4f;
++
++// Settle frames appended to page-sized DU passes (my_waveform_set_du_settle).
++// A page pass then takes every pixel it moves across the range all the way to
++// the rail, so the previous page leaves no light trace in the new one and new
++// strokes come up as black as the ones that stayed. The counts are the factory
++// table's own top-up pulses (14->15, 2->0) below. 0/0 = plain DU page passes
++// with deferred top-ups. Tunable at runtime (epdiySetSettle).
++int g_settleWhite = 7, g_settleBlack = 3;
++bool pageSettleOn() { return g_settleWhite > 0 || g_settleBlack > 0; }
+ 
+ constexpr uint8_t kNibbleBlack = 0x0, kNibbleDark = 0x5, kNibbleLight = 0xA, kNibbleWhite = 0xF;
+ // Settle top-up. A pixel that a DU pass just took across the range stops a
+@@ -346,8 +355,8 @@
+ 
+ // Before a DU pass over `area`: hand pending top-ups to unchanged flagged
+ // pixels (by lowering their back_fb level) and flag the pixels this pass moves
+-// across the range.
+-void applySettle(const ByteRect& area) {
++// across the range, unless the pass settles them itself (settled: page table).
++void applySettle(const ByteRect& area, bool settled = false) {
+   if (!g_settle || area.empty()) return;
+   const size_t stride = g_w / 2;
+   const size_t x0 = static_cast<size_t>(area.bx0) * 4, x1 = static_cast<size_t>(area.bx1 + 1) * 4;
+@@ -367,7 +376,7 @@
+         if (o == n) {
+           if ((bits & 1) && n == 0xF) nv = kTopUpFromWhite, ++topUps;
+           if ((bits & 2) && n == 0x0) nv = kTopUpFromBlack, ++topUps;
+-        } else {
++        } else if (!settled) {
+           if (n == 0xF && o < 8) nb = 1;
+           if (n == 0x0 && o >= 8) nb = 2;
+         }
+@@ -381,19 +390,24 @@
+   if (topUps) ESP_LOGD(TAG, "settle top-ups: %d px", topUps);
+ }
+ 
+-// DU pass with settle top-ups.
+-bool duPassLocked(const ByteRect& area, const char* why, uint32_t t0, uint32_t tConv) {
+-  applySettle(area);
+-  return driveLocked(MODE_DU, area, false, why, t0, tConv);
++// DU pass with settle top-ups. A page pass uses the page table, which takes
++// what it moves to the rails in the same pass.
++bool duPassLocked(const ByteRect& area, const char* why, uint32_t t0, uint32_t tConv, bool page = false) {
++  const bool settle = page && pageSettleOn();
++  applySettle(area, settle);
++  if (settle) my_waveform_select_du_page(1);
++  const bool ok = driveLocked(MODE_DU, area, false, why, t0, tConv);
++  if (settle) my_waveform_select_du_page(0);
++  return ok;
+ }
+ 
+ // The page's DU pass, as a ripple when the reader announced a page turn.
+ bool pagePassLocked(const ByteRect& area, const char* why, uint32_t t0, uint32_t tConv) {
+   const int dir = g_ripple;
+   g_ripple = 0;
+-  if (dir == 0) return duPassLocked(area, why, t0, tConv);
++  if (dir == 0) return duPassLocked(area, why, t0, tConv, true);
+   epd_set_row_stagger(kRippleFrames, dir < 0);
+-  const bool ok = duPassLocked(area, dir > 0 ? "page (ripple <-)" : "page (ripple ->)", t0, tConv);
++  const bool ok = duPassLocked(area, dir > 0 ? "page (ripple <-)" : "page (ripple ->)", t0, tConv, true);
+   epd_set_row_stagger(0, false);
+   return ok;
+ }
+@@ -565,6 +579,8 @@
+   epd_set_vcom(g_vcomMv);
+   epd_set_rotation(EPD_ROT_LANDSCAPE);
+   my_waveform_init();
++  my_waveform_set_du_settle(g_settleWhite, g_settleBlack);
++  ESP_LOGI(TAG, "page settle: +%d white / +%d black frames", g_settleWhite, g_settleBlack);
+   g_hl = epd_hl_init(&MY_WAVEFORM);  // front/back/difference buffers in PSRAM (~1.6 MB)
+   g_baselineUnknown = true;
+   xTaskCreate(grayTask, "epd_gray", 4096, nullptr, 5, &g_grayTask);
+@@ -871,6 +887,19 @@
+   ESP_LOGW(TAG, "policy: DU below %d%%, GC16 from %d%%, two-stage pages %s, B/W pages %s", duMaxPct, gc16MinPct,
+            g_twoStage ? "on" : "off", g_pageDu ? "DU+settle" : "GL16");
+ }
++void epdiySetSettle(int whiteFrames, int blackFrames) {
++  const int white = std::max(0, whiteFrames), black = std::max(0, blackFrames);
++  if (g_ready) {
++    Lock lock;
++    g_settleWhite = white;
++    g_settleBlack = black;
++    my_waveform_set_du_settle(white, black);
++  } else {
++    g_settleWhite = white;  // begin() builds the table
++    g_settleBlack = black;
++  }
++  ESP_LOGW(TAG, "page settle: +%d white / +%d black frames", white, black);
++}
+ #else
+ void epdiySetVcom(int mv) { (void)mv; }
+ int epdiyVcom() { return 0; }
+@@ -890,6 +919,10 @@
+   (void)twoStage;
+   (void)pageDu;
+ }
++void epdiySetSettle(int whiteFrames, int blackFrames) {
++  (void)whiteFrames;
++  (void)blackFrames;
++}
+ #endif
+ 
+ }  // namespace freeink
+--- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
++++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
+@@ -55,6 +55,10 @@
+ // duMaxPct, GC16 full-glass at or above gc16MinPct (>100 = never), GL16 between.
+ // twoStage: 1/0 turns two-stage grayscale pages on/off, -1 leaves it.
+ void epdiySetPolicy(int duMaxPct, int gc16MinPct, int twoStage = -1, int pageDu = -1);
++// Settle frames appended to page-sized DU passes (dark -> white, light ->
++// black), so a page turn leaves no trace of the previous page and new text is
++// evenly black. 0/0 = plain DU page passes with deferred top-ups.
++void epdiySetSettle(int whiteFrames, int blackFrames);
+ // The reader is about to show the next (+1) or previous (-1) page: the next
+ // page's refresh sweeps across the screen as a ripple.
+ void epdiyPageTurnHint(int dir);

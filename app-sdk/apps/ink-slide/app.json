@@ -1,0 +1,15 @@
+{
+  "id": "ink-slide",
+  "name": "数字推盘",
+  "name_zh_hant": "數字推盤",
+  "name_en": "Sliding Tiles",
+  "version": "2.0.1",
+  "api": 7,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "fun",
+  "developer": "BoBoOS",
+  "description": "3×3（八数码）到 5×5 的数字推盘：点一行或一列的数字整排推动，也可滑动或按键，记录最少步数和用时。",
+  "permissions": []
+}

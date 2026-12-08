@@ -1,0 +1,47 @@
+# ink-timer (计时器): countdown (preset, run, minute face, last-minute seconds, done + haptic), stopwatch with laps,
+# focus (start, settings, finish), records, resume of a running timer
+shot 01-countdown-idle
+tap_id preset 2
+shot 02-preset-3min
+tap_id start
+shot 03-running-3min
+wait 60000
+shot 04-two-minutes-left
+wait 70000
+shot 05-last-minute-seconds
+wait 50000
+shot 06-done-dialog
+tap_id dlg 1
+tap_id tab 2
+tap_id start
+wait 5000
+tap_id lap
+wait 3000
+tap_id lap
+shot 07-stopwatch-laps
+tap_id start
+shot 08-stopwatch-paused
+tap_id tab 3
+shot 09-focus-idle
+tap_id settings
+tap_id dec
+tap_id dec
+shot 10-focus-settings
+tap_id kb
+tap_id start
+wait 60000
+shot 11-focus-running
+restart
+shot 12-resumed-running
+wait 1500000
+shot 13-focus-done
+tap_id dlg 1
+tap_id kt 1
+shot 14-records
+tap_id kb
+tap_id tab 1
+tap_id start
+cover
+wait 200000
+uncover
+shot 15-ended-while-covered

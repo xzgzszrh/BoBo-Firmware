@@ -1,0 +1,28 @@
+{
+ "sheet": "src/stage2-sheet.png",
+ "pitch": 15.13,
+ "phase": [
+  11.1,
+  6.0
+ ],
+ "logical": [
+  116,
+  58
+ ],
+ "sprites": [
+  {
+   "idx": 0,
+   "label": "bookling",
+   "file": "00_bookling.png",
+   "w": 41,
+   "h": 50
+  },
+  {
+   "idx": 1,
+   "label": "chatling",
+   "file": "01_chatling.png",
+   "w": 41,
+   "h": 51
+  }
+ ]
+}

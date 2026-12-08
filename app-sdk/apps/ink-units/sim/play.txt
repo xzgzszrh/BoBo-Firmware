@@ -1,0 +1,45 @@
+# ink-units (单位换算): type a value, change units, swap, all units, category, favourites / recent, resume
+# pad: 1 7, 2 8, 3 9, 4 退格, 5 4, 6 5, 7 6, 8 C, 9 1, 10 2, 11 3, 12 ±, 13 0, 14 ., 15 交换, 16 全部
+shot 01-start
+tap_id key 8
+tap_id key 10
+tap_id key 14
+tap_id key 6
+shot 02-typed
+tap_id key 15
+shot 03-swapped
+tap_id to
+shot 04-unit-list
+tap_id unit 4
+shot 05-to-km
+tap_id key 16
+shot 06-all-units
+tap_id kb
+tap_id cat
+shot 07-categories
+tap_id cat 5
+shot 08-temperature
+tap_id key 8
+tap_id key 1
+tap_id key 6
+tap_id key 12
+shot 09-minus-75
+tap_id kt 1
+tap_id star
+shot 10-favourites
+tap_id kb
+tap_id cat
+tap_id cat 4
+tap_id from
+tap_id unit 5
+shot 11-mass-jin
+key down
+key down
+shot 12-key-focus
+key down long
+restart
+shot 13-resumed
+tap_id kt 1
+shot 14-recent
+tap_id fav 1
+shot 15-from-favourite

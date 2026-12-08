@@ -1,0 +1,16 @@
+{
+  "id": "lua-keys",
+  "name": "按键实验室",
+  "name_zh_hant": "按鍵實驗室",
+  "name_en": "Key Lab",
+  "version": "0.1.0",
+  "api": 8,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "tools",
+  "developer": "BoBo",
+  "description": "轻应用按键示例（API 8）：借用侧键和确认键的短按、长按、双击，显示本机可借的键、借到的键和收到的按键。",
+  "permissions": ["buttons"],
+  "changelog": "0.1.0：首个版本，API 8 借键示例。"
+}

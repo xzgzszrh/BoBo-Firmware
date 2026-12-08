@@ -1,0 +1,17 @@
+{
+  "id": "ink-timer",
+  "name": "计时器",
+  "name_zh_hant": "計時器",
+  "name_en": "Timer",
+  "version": "2.0.1",
+  "api": 7,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "tools",
+  "developer": "BoBoOS",
+  "description": "倒计时、秒表（计次）与番茄专注。前台计时，到点振动提醒；记录每天的专注次数与近 7 天统计。",
+  "permissions": [
+    "haptic"
+  ]
+}

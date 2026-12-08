@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "prefix": "mijia",
+  "requires": ["access_token", "sync_ready"],
+  "tools": [
+    {
+      "name": "get_props",
+      "description": "读取米家设备属性。先按摘要的家庭、房间、名称选择 did、siid、piid；同名设备须消除歧义，绝不猜测标识。返回 code 和 result，须检查每项 code 与 value；缺值不代表关闭。失败时提示用户打开米家应用刷新或重新登录。设备摘要（可能不完整）：{{state.devices}}",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "did": {"type": "string", "description": "摘要中的设备 did"},
+          "siid": {"type": "integer", "minimum": 1, "description": "服务 siid"},
+          "piid": {"type": "integer", "minimum": 1, "description": "属性 piid"}
+        },
+        "required": ["did", "siid", "piid"],
+        "additionalProperties": false
+      },
+      "request": {
+        "method": "POST",
+        "url": "https://{{state.api_host}}/app/v2/miotspec/prop/get",
+        "headers": {
+          "X-Client-BizId": "haapi",
+          "X-Client-AppId": "2882303761520251711",
+          "Content-Type": "application/json",
+          "Authorization": "Bearer{{state.access_token}}"
+        },
+        "body": {"datasource": 1, "params": [{"did": "{{args.did}}", "siid": "{{args.siid}}", "piid": "{{args.piid}}"}]}
+      },
+      "response": {"select": ["code", "result"], "max_chars": 1800}
+    },
+    {
+      "name": "set_props",
+      "description": "按用户要求设置米家属性。按家庭、房间、名称确认设备，仅用摘要中的可写属性，不猜测标识；value 遵守 format 类型、unit 单位及范围、步长、枚举，勿写只读项。返回 code/result；成功或受理后必须调用 get_props 读回确认，失败勿盲目重试，提示打开米家刷新或重新登录。有限设备摘要：{{state.devices}}",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "did": {"type": "string", "description": "摘要中的设备 did"},
+          "siid": {"type": "integer", "minimum": 1},
+          "piid": {"type": "integer", "minimum": 1},
+          "value": {"description": "与摘要类型一致的 JSON 值；bool 为 true/false，不加引号", "type": ["boolean", "number", "string"]}
+        },
+        "required": ["did", "siid", "piid", "value"],
+        "additionalProperties": false
+      },
+      "request": {
+        "method": "POST",
+        "url": "https://{{state.api_host}}/app/v2/miotspec/prop/set",
+        "headers": {
+          "X-Client-BizId": "haapi",
+          "X-Client-AppId": "2882303761520251711",
+          "Content-Type": "application/json",
+          "Authorization": "Bearer{{state.access_token}}"
+        },
+        "body": {"params": [{"did": "{{args.did}}", "siid": "{{args.siid}}", "piid": "{{args.piid}}", "value": "{{args.value}}"}]}
+      },
+      "response": {"select": ["code", "result"], "max_chars": 1800}
+    },
+    {
+      "name": "action",
+      "description": "按用户要求执行米家设备操作，先按家庭、房间、名称消除同名歧义，不猜测 did/siid/aiid 或输入结构。仅执行摘要声明的 action；当前摘要仅提供零输入操作，in 必须为 []。检查 code/result，受理后调用 get_props 读取相关状态；out 不证明目标已完成，失败勿自动重复，提示打开米家刷新或重新登录。有限设备摘要：{{state.devices}}",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "did": {"type": "string", "description": "摘要中的设备 did"},
+          "siid": {"type": "integer", "minimum": 1},
+          "aiid": {"type": "integer", "minimum": 1},
+          "in": {"type": "array", "maxItems": 0, "description": "零输入操作填空数组 []，不可臆测参数"}
+        },
+        "required": ["did", "siid", "aiid", "in"],
+        "additionalProperties": false
+      },
+      "request": {
+        "method": "POST",
+        "url": "https://{{state.api_host}}/app/v2/miotspec/action",
+        "headers": {
+          "X-Client-BizId": "haapi",
+          "X-Client-AppId": "2882303761520251711",
+          "Content-Type": "application/json",
+          "Authorization": "Bearer{{state.access_token}}"
+        },
+        "body": {"params": {"did": "{{args.did}}", "siid": "{{args.siid}}", "aiid": "{{args.aiid}}", "in": "{{args.in}}"}}
+      },
+      "response": {"select": ["code", "result"], "max_chars": 1800}
+    }
+  ]
+}

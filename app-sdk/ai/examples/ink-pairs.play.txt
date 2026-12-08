@@ -1,0 +1,53 @@
+# ink-pairs (记忆配对): home -> game (flip, mismatch, keys) -> resume -> records -> help -> 6x6 view -> 4x4 solved
+shot 01-home
+tap_id new
+shot 02-game-4x4
+tap_id card 1
+shot 03-one-up
+tap_id card 2
+shot 04-two-up
+tap_id card 3
+shot 05-next-tap
+key down
+key down
+shot 06-key-focus
+key down long
+restart
+shot 07-resumed
+tap_id kb
+tap_id records
+shot 08-records
+tap_id kb
+tap_id kt 1
+shot 09-help
+tap_id kb
+tap_id size 3
+tap_id new
+tap_id card 1
+tap_id card 36
+shot 10-game-6x6
+tap_id kb
+tap_id size 1
+tap_id new
+# deck logged above: every pair once (perfect memory)
+tap_id card 1
+tap_id card 6
+tap_id card 2
+tap_id card 14
+tap_id card 3
+tap_id card 4
+tap_id card 5
+tap_id card 15
+tap_id card 7
+tap_id card 12
+tap_id card 8
+tap_id card 9
+tap_id card 10
+tap_id card 16
+tap_id card 11
+tap_id card 13
+shot 11-solved
+tap_id dlg 1
+shot 12-home-after
+tap_id records
+shot 13-records-after

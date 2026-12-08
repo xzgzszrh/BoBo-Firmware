@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "prefix": "luckin",
+  "requires": ["token"],
+  "remote": {
+    "url": "https://gwmcp.lkcoffee.com/order/user/mcp",
+    "headers": {"Authorization": "Bearer {{state.token}}"},
+    "include": [
+      "queryShopList",
+      "searchProductForMcp",
+      "queryProductDetailInfo",
+      "switchProduct",
+      "previewOrder",
+      "createOrder",
+      "queryOrderDetailInfo",
+      "cancelOrder"
+    ]
+  }
+}

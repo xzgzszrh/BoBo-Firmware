@@ -1,0 +1,15 @@
+{
+  "id": "ink-dice",
+  "name": "随机工具",
+  "name_zh_hant": "隨機工具",
+  "name_en": "Dice & Draw",
+  "version": "2.0.1",
+  "api": 7,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "tools",
+  "developer": "BoBoOS",
+  "description": "多面骰（1–10 颗，4 到 100 面）、抛硬币、随机数、抽签（自带清单），所有结果留在历史里。",
+  "permissions": []
+}

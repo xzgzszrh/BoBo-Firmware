@@ -1,0 +1,53 @@
+# ink-slide (数字华容道): home -> size -> game (push a line, swipe, keys) -> resume -> records -> help -> solve
+shot 01-home
+tap_id size 2
+tap_id new
+shot 02-game-4x4
+tap_id tile 1
+tap_id tile 16
+shot 03-pushed
+swipe left
+swipe up
+shot 04-swiped
+key up
+key down long
+shot 05-keys
+restart
+shot 06-resumed
+tap_id kb
+shot 07-home-continue
+tap_id records
+shot 08-records
+tap_id kb
+tap_id kt 1
+shot 09-help
+tap_id kb
+tap_id size 1
+tap_id new
+shot 10-game-3x3
+# the deal logged above, solved by BFS (dev-tools solve8.py)
+tap_id tile 2
+tap_id tile 5
+tap_id tile 4
+tap_id tile 1
+tap_id tile 2
+tap_id tile 5
+tap_id tile 8
+tap_id tile 7
+tap_id tile 4
+tap_id tile 5
+tap_id tile 6
+tap_id tile 9
+tap_id tile 8
+tap_id tile 7
+tap_id tile 4
+tap_id tile 5
+tap_id tile 6
+tap_id tile 3
+tap_id tile 2
+tap_id tile 5
+tap_id tile 8
+tap_id tile 9
+shot 11-solved
+tap_id dlg 2
+shot 12-next-game

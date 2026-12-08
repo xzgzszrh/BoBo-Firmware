@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "home": "home",
+  "screens": {
+    "home": {
+      "kind": "menu", "title": "你好 ui.json",
+      "items": [
+        {"label": "天气", "subtitle": "我的城市", "open": "weather"},
+        {"label": "我的地址", "subtitle": "BoBo 网站「我的地址」", "open": "places"},
+        {"label": "原始数据", "open": "raw"}
+      ]
+    },
+    "weather": {
+      "kind": "json", "title": "天气",
+      "load": {"tool": "bobo.weather_get", "cache": 600},
+      "empty": "还没有城市：在 BoBo 网站添加"
+    },
+    "places": {
+      "kind": "list", "title": "我的地址",
+      "load": {"tool": "bobo.places_list", "cache": 300},
+      "items": "places",
+      "row": {"title": "{{item.label}}", "subtitle": "{{item.address}}", "value": "{{item.kindLabel}}"},
+      "empty": "还没有地址：在 BoBo 网站「我的地址」添加"
+    },
+    "raw": {"kind": "json", "title": "原始数据", "load": {"tool": "bobo.places_list"}}
+  }
+}

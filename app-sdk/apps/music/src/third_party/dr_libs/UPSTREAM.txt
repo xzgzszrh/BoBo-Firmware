@@ -1,0 +1,13 @@
+dr_flac v0.13.4 (2026-10-31) — https://github.com/mackron/dr_libs (master, dr_flac.h), fetched 2026-11-07.
+License: public domain (Unlicense) or MIT No Attribution, at your choice; the text is at the end of
+dr_flac.h and in LICENSE.
+
+Local change: on RV32, FLAC seeking uses integer midpoint probes and an integer byte bound instead of
+floating-point offset estimates. The S31 ILP32F libgcc conversions/division are not PIC. CRC checks,
+seek tables, exact forward decoding and the other architectures' heuristics are unchanged.
+dr_config.h sets DR_FLAC_NO_STDIO, DR_FLAC_NO_OGG, DR_FLAC_NO_SIMD, DR_FLAC_NO_WCHAR and
+turns DRFLAC_ASSERT off (the app links no assert()).
+
+dr_wav is not used: its object needs libgcc's 64-bit division (__udivdi3/__umoddi3), which makes the
+S3 toolchain's linker assert (elf32-xtensa.c:3301) when building app.elf. WAV is read by player.c and
+tags.c instead (PCM 8/16/24/32-bit and 32-bit float).

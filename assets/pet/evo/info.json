@@ -1,0 +1,98 @@
+{
+ "sheet": "src/evo-sheet.png",
+ "pitch": 5.69,
+ "phase": [
+  2.2,
+  4.1
+ ],
+ "logical": [
+  254,
+  190
+ ],
+ "sprites": [
+  {
+   "idx": 0,
+   "label": "scholar",
+   "file": "00_scholar.png",
+   "w": 41,
+   "h": 47
+  },
+  {
+   "idx": 1,
+   "label": "night",
+   "file": "01_night.png",
+   "w": 40,
+   "h": 48
+  },
+  {
+   "idx": 2,
+   "label": "sprout",
+   "file": "02_sprout.png",
+   "w": 47,
+   "h": 48
+  },
+  {
+   "idx": 3,
+   "label": "voice",
+   "file": "03_voice.png",
+   "w": 50,
+   "h": 49
+  },
+  {
+   "idx": 4,
+   "label": "graduate",
+   "file": "04_graduate.png",
+   "w": 42,
+   "h": 52
+  },
+  {
+   "idx": 5,
+   "label": "writer",
+   "file": "05_writer.png",
+   "w": 52,
+   "h": 47
+  },
+  {
+   "idx": 6,
+   "label": "owl",
+   "file": "06_owl.png",
+   "w": 51,
+   "h": 49
+  },
+  {
+   "idx": 7,
+   "label": "starcat",
+   "file": "07_starcat.png",
+   "w": 50,
+   "h": 48
+  },
+  {
+   "idx": 8,
+   "label": "gardener",
+   "file": "08_gardener.png",
+   "w": 42,
+   "h": 52
+  },
+  {
+   "idx": 9,
+   "label": "clockwork",
+   "file": "09_clockwork.png",
+   "w": 41,
+   "h": 47
+  },
+  {
+   "idx": 10,
+   "label": "bunny",
+   "file": "10_bunny.png",
+   "w": 62,
+   "h": 51
+  },
+  {
+   "idx": 11,
+   "label": "songbird",
+   "file": "11_songbird.png",
+   "w": 51,
+   "h": 48
+  }
+ ]
+}

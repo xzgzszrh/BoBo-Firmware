@@ -1,0 +1,78 @@
+cmake_minimum_required(VERSION 3.16)
+project(bobo_firmware_tests C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+include(FetchContent)
+
+FetchContent_Declare(
+  googletest
+  GIT_REPOSITORY https://github.com/google/googletest.git
+  GIT_TAG v1.17.0
+)
+
+set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(googletest)
+
+set(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
+
+add_library(crosspoint_test_common INTERFACE)
+target_include_directories(crosspoint_test_common INTERFACE
+  ${REPO_ROOT}
+  ${REPO_ROOT}/lib
+)
+target_compile_options(crosspoint_test_common INTERFACE
+  -Wall
+  -Wextra
+  -pedantic
+)
+
+enable_testing()
+include(GoogleTest)
+
+add_subdirectory(streaming_json_parser)
+add_subdirectory(differential_rounding)
+add_subdirectory(utf8_compose)
+add_subdirectory(html_to_plain_text)
+add_subdirectory(minibidi_arabic)
+add_subdirectory(combining_marks)
+add_subdirectory(credential_integrity)
+add_subdirectory(xml_parser_utils)
+add_subdirectory(token_boundary)
+add_subdirectory(font_cache_manager)
+add_subdirectory(css_parser)
+add_subdirectory(chapter_html_slim_parser)
+add_subdirectory(korean_line_breaking)
+add_subdirectory(ligature_guard)
+add_subdirectory(page_link)
+add_subdirectory(content_opf_parser)
+add_subdirectory(chapter_position)
+add_subdirectory(home_button)
+add_subdirectory(button_press_navigation)
+
+add_subdirectory(inflate_stream)
+add_subdirectory(zip_file)
+add_subdirectory(epub_css)
+add_subdirectory(reader_section)
+add_subdirectory(fs_helpers)
+
+add_subdirectory(absolute_grayscale)
+
+add_subdirectory(sd_card_font)
+add_subdirectory(glyph_bitmap)
+
+add_subdirectory(protected_paths)
+add_subdirectory(mcp_log_privacy)
+add_subdirectory(elf_app_auth_lifecycle)
+add_subdirectory(app_auth_inbox)
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME TrustedTimeTimezone COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_trusted_time.py)

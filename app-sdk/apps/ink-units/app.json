@@ -1,0 +1,15 @@
+{
+  "id": "ink-units",
+  "name": "单位换算",
+  "name_zh_hant": "單位換算",
+  "name_en": "Unit Converter",
+  "version": "2.0.1",
+  "api": 7,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "type": "light",
+  "category": "tools",
+  "developer": "BoBoOS",
+  "description": "长度、面积、体积、质量、温度、速度、时间、数据、能量九类，含市制。常用换算可收藏，最近用过的一点即回。",
+  "permissions": []
+}

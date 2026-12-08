@@ -1,0 +1,13 @@
+{
+  "id": "mcd",
+  "name": "麦当劳",
+  "name_en": "McDonald's",
+  "version": "1.0.0",
+  "api": 1,
+  "min_firmware_build": 177,
+  "description": "让 AI 助手查门店、菜单和优惠券（麦当劳官方 MCP）",
+  "mcp": "mcp.json",
+  "settings": [
+    {"key": "token", "label": "MCP Token", "secret": true, "hint": "在 open.mcd.cn/mcp 申请"}
+  ]
+}

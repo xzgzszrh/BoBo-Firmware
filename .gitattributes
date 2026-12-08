@@ -1,0 +1,25 @@
+# 换行符：文本文件在仓库里一律存 LF，检出时按各平台的设置转换。
+* text=auto
+
+# 补丁针对 LF 版依赖生成；Windows 检出也必须保持 LF。
+*.patch text eol=lf
+*.sh text eol=lf
+# Keep the shared config generator byte-identical in SiFli's locked Git archive.
+scripts/gen_cloud_config.py text eol=lf
+
+# 二进制文件：不做换行符转换，也不按文本做差异比较。
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.bmp binary
+*.ttf binary
+*.otf binary
+*.bin binary
+*.cpfont binary
+*.pbm binary
+*.epub binary
+*.mp3 binary
+
+# Windows 批处理必须保持 CRLF。
+*.cmd text eol=crlf
+*.bat text eol=crlf

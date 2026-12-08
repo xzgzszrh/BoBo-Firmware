@@ -1,0 +1,10 @@
+{
+  "id": "bobo-weather",
+  "name": "天气",
+  "name_en": "Weather",
+  "version": "1.0.0",
+  "api": 1,
+  "min_firmware_build": 177,
+  "description": "让 AI 助手查询任意地点的天气（Open-Meteo，无需账号）",
+  "mcp": "mcp.json"
+}
