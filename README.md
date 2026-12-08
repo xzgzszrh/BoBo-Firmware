@@ -53,7 +53,7 @@ pio run -e metalio_eink4plus
 
 改动和问题报告请走 [BoBoOS 贡献指南](CONTRIBUTING.md)；涉及凭据、个人数据或漏洞的报告，请使用[安全报告渠道](SECURITY.md)，不要附在公开议题里。
 
-本仓库的 MIT 许可见 [LICENSE](LICENSE)。随源码提供或在构建时链接的库、字体和厂商组件各有自己的许可，见 [NOTICE.md](NOTICE.md) 及相应组件随附的文件。根许可证不是整机镜像的统一分发许可。
+本仓库的 BoBoOS 原创代码以 MPL-2.0 发布，见 [LICENSE](LICENSE)；上游 CrossPoint Reader 的 MIT 原件见 [licenses/MIT-CrossPoint-Reader.txt](licenses/MIT-CrossPoint-Reader.txt)。随源码提供或在构建时链接的库、字体和厂商组件各有自己的许可，见 [NOTICE.md](NOTICE.md) 及相应组件随附的文件。根许可证不是整机镜像的统一分发许可。
 
 - 感谢 [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) 的作者和贡献者。BoBoOS 的阅读器由该项目发展而来，沿用了 EPUB 阅读、文件传输和设置等基础实现；原作者的版权声明保留在许可证和相应源码中。
 - 感谢 [FreeInk SDK](https://github.com/Free-Ink/freeink-sdk) 的维护者与社区提供墨水屏硬件支持，也感谢字体、排版和图形库的贡献者。第三方组件的完整归属以各自随附声明为准。
